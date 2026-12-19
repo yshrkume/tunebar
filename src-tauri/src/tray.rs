@@ -267,31 +267,21 @@ fn send_command(window: &tauri::WebviewWindow, command: &str) {
     }
 }
 
-fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
-    let ad_blocker = include_str!("../../src/scripts/ad-blocker.js");
-    let media_bridge = include_str!("../../src/scripts/media-bridge.js");
-    let error_handler = include_str!("../../src/scripts/error-handler.js");
-    let home_button = include_str!("../../src/scripts/home-button.js");
-    let init_script = format!(
-        r#"
-        // Wait for page to load then inject scripts
-        (function() {{
-            if (location.origin !== "https://music.youtube.com" || window.top !== window) return;
-            const initialize = () => {{
-                {ad_blocker}
-                {media_bridge}
-                {error_handler}
-                {home_button}
-            }};
-            if (document.readyState === "loading") {{
-                document.addEventListener("DOMContentLoaded", initialize, {{ once: true }});
-            }} else {{
-                initialize();
-            }}
-        }})();
-        "#
-    );
+const BOOTSTRAP: &str = include_str!("../../src/scripts/bootstrap.js");
+const SCRIPTS_MARKER: &str = "/* TUNEBAR_SCRIPTS */";
 
+/// The injected scripts wrapped in bootstrap.js, which limits them to the top-level Music page.
+fn init_script() -> String {
+    let scripts = [
+        include_str!("../../src/scripts/ad-blocker.js"),
+        include_str!("../../src/scripts/media-bridge.js"),
+        include_str!("../../src/scripts/error-handler.js"),
+        include_str!("../../src/scripts/home-button.js"),
+    ];
+    BOOTSTRAP.replacen(SCRIPTS_MARKER, &scripts.join("\n"), 1)
+}
+
+fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     let builder = WebviewWindowBuilder::new(
         app,
         MAIN_WINDOW_LABEL,
@@ -322,7 +312,7 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         }
         tauri::webview::NewWindowResponse::Deny
     })
-    .initialization_script(&init_script);
+    .initialization_script(init_script());
 
     match builder.build() {
         Ok(window) => {
@@ -362,7 +352,12 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_allowed_navigation, opens_in_browser};
+    use super::{is_allowed_navigation, opens_in_browser, BOOTSTRAP, SCRIPTS_MARKER};
+
+    #[test]
+    fn the_bootstrap_holds_one_place_for_the_scripts() {
+        assert_eq!(BOOTSTRAP.matches(SCRIPTS_MARKER).count(), 1);
+    }
 
     #[test]
     fn navigation_requires_https_and_real_google_domain_boundaries() {

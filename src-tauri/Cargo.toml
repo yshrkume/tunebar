@@ -4,6 +4,7 @@ version = "0.2.0"
 description = "TuneBar - macOS menu bar YouTube Music player"
 authors = ["you"]
 edition = "2021"
+rust-version = "1.92"
 
 [lib]
 name = "tunebar_lib"
