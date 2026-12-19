@@ -43,6 +43,9 @@
       document.querySelector('[class*="ad-interrupting"]');
 
     if (adPlaying) {
+      // Retry on every playback tick while the ad lasts: its duration and skip button can appear late.
+      document.addEventListener("timeupdate", skipVideoAds, true);
+
       // Skip to end of ad
       if (Number.isFinite(video.duration) && video.duration > 0) {
         try { video.currentTime = video.duration; } catch { /* Not seekable yet. */ }
@@ -56,31 +59,29 @@
       if (skipBtn) {
         skipBtn.click();
       }
+    } else {
+      document.removeEventListener("timeupdate", skipVideoAds, true);
     }
   }
 
-  // Run ad skipper periodically
-  setInterval(skipVideoAds, 500);
+  // An ad starts by adding classes to the player element. Media events reveal which element
+  // that is, so a player created or replaced after injection is still watched.
+  const playerObserver = new MutationObserver(skipVideoAds);
+  let player = null;
 
-  // Also observe DOM changes for ad insertion
-  const observer = new MutationObserver(() => {
+  function onMediaEvent(event) {
+    const current = event.target.closest("#movie_player");
+    if (current && current !== player) {
+      player = current;
+      playerObserver.disconnect();
+      playerObserver.observe(player, { attributes: true, attributeFilter: ["class"] });
+    }
     skipVideoAds();
-  });
-
-  // Start observing once the player is ready
-  function observePlayer() {
-    const player = document.querySelector("#movie_player") || document.body;
-    observer.observe(player, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["class"],
-    });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", observePlayer);
-  } else {
-    observePlayer();
+  // Media events do not bubble, but a capturing listener on document sees every <video>.
+  for (const type of ["loadstart", "durationchange", "playing"]) {
+    document.addEventListener(type, onMediaEvent, true);
   }
+  skipVideoAds();
 })();

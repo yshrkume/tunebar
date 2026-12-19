@@ -17,6 +17,7 @@
     return false;
   }
 
+  const TITLE_SELECTOR = ".title.ytmusic-player-bar, .content-info-wrapper .title";
   const pendingCommands = [];
   const validCommands = new Set(["toggle", "play", "pause", "next", "previous", "prev"]);
 
@@ -63,9 +64,7 @@
 
     getState() {
       const video = getVideo();
-      const titleEl = document.querySelector(
-        ".title.ytmusic-player-bar, .content-info-wrapper .title"
-      );
+      const titleEl = document.querySelector(TITLE_SELECTOR);
       const artistEl = document.querySelector(
         ".byline.ytmusic-player-bar a, .content-info-wrapper .byline a, .subtitle .byline a"
       );
@@ -99,6 +98,7 @@
       if (!validCommands.has(normalized)) return false;
       if (!getVideo()) {
         if (pendingCommands.length < 32) pendingCommands.push(normalized);
+        scheduleCheck();
         return false;
       }
       switch (normalized) {
@@ -131,13 +131,58 @@
     for (const command of commands) window.__MUSIC_BRIDGE__.runCommand(command);
   }
 
-  // Track change detection via MutationObserver
+  // Track and playback change detection
   let lastTitle = "";
   let lastArtist = "";
   let lastPlaying = null;
+  let checkQueued = false;
+  let retryTimer = 0;
+  let trackInfo = null;
+
+  // Title and byline share a parent that excludes the elapsed time, which changes every second.
+  const trackObserver = new MutationObserver(scheduleCheck);
+  // Watches the whole document only while commands wait for a <video> element.
+  const videoObserver = new MutationObserver(() => {
+    if (getVideo()) scheduleCheck();
+  });
+
+  // One check per task, however many events and mutations triggered it.
+  function scheduleCheck() {
+    if (checkQueued) return;
+    checkQueued = true;
+    queueMicrotask(checkTrackChange);
+  }
+
+  // A failed notification is sent again even if nothing else changes.
+  function retryLater() {
+    if (retryTimer) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = 0;
+      scheduleCheck();
+    }, 2000);
+  }
+
+  function updateWatchers() {
+    if (!trackInfo?.isConnected) {
+      trackObserver.disconnect();
+      trackInfo = document.querySelector(TITLE_SELECTOR)?.parentElement ?? null;
+      if (trackInfo) {
+        trackObserver.observe(trackInfo, { childList: true, subtree: true, characterData: true });
+      }
+    }
+    if (pendingCommands.length) {
+      videoObserver.observe(document.documentElement, { childList: true, subtree: true });
+    } else {
+      videoObserver.disconnect();
+    }
+    // A video removed while playing pauses without its event reaching document.
+    getVideo()?.addEventListener("pause", scheduleCheck);
+  }
 
   function checkTrackChange() {
+    checkQueued = false;
     flushPendingRemoteCommand();
+    updateWatchers();
     const state = window.__MUSIC_BRIDGE__.getState();
 
     // Notify Rust on track change
@@ -149,7 +194,7 @@
         window.__TAURI_INTERNALS__.invoke("update_track_info", {
           title: state.title,
           artist: state.artist,
-        }).catch(() => { lastTitle = ""; lastArtist = ""; });
+        }).catch(() => { lastTitle = ""; lastArtist = ""; retryLater(); });
       }
     }
 
@@ -160,65 +205,17 @@
       if (window.__TAURI_INTERNALS__) {
         window.__TAURI_INTERNALS__.invoke("update_playback_state", {
           playing: state.playing,
-        }).catch(() => { lastPlaying = null; });
+        }).catch(() => { lastPlaying = null; retryLater(); });
       }
     }
   }
 
-  // Observe player bar for track changes
-  function startObserving() {
-    flushPendingRemoteCommand();
-    const playerBar =
-      document.querySelector("ytmusic-player-bar") || document.body;
-
-    const observer = new MutationObserver(() => {
-      checkTrackChange();
-    });
-
-    observer.observe(playerBar, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-
-    // Also listen to video events
-    const video = getVideo();
-    if (video) {
-      video.addEventListener("play", checkTrackChange);
-      video.addEventListener("pause", checkTrackChange);
-      video.addEventListener("loadedmetadata", checkTrackChange);
-    }
-
-    // Poll periodically as a fallback
-    setInterval(checkTrackChange, 2000);
+  // Media events do not bubble, but a capturing listener on document sees every <video>,
+  // including one created or replaced after injection.
+  for (const type of ["play", "pause", "emptied", "loadedmetadata"]) {
+    document.addEventListener(type, scheduleCheck, true);
   }
-
-  // Wait for the player bar to be ready
-  function waitForPlayer() {
-    const playerBar = document.querySelector("ytmusic-player-bar");
-    if (playerBar) {
-      startObserving();
-      return;
-    }
-
-    const bodyObserver = new MutationObserver(() => {
-      if (document.querySelector("ytmusic-player-bar")) {
-        bodyObserver.disconnect();
-        startObserving();
-      }
-    });
-
-    bodyObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", waitForPlayer);
-  } else {
-    waitForPlayer();
-  }
+  scheduleCheck();
 
   console.log("TuneBar: Media bridge initialized");
 })();

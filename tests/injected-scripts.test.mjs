@@ -1,32 +1,148 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { page, settle, source, PLAYER } from './page.mjs';
 
-const read = name => readFileSync(new URL(`../src/scripts/${name}.js`, import.meta.url), 'utf8');
+function adPage(body = PLAYER) {
+  const p = page(body);
+  p.run('src/scripts/ad-blocker.js');
+  return p;
+}
 
-test('ad skipping does not seek to infinity or change playback rate', () => {
-  let skip;
-  let sought = false;
-  const video = { duration: Infinity, playbackRate: 1, set currentTime(_) { sought = true; } };
-  runInNewContext(read('ad-blocker'), {
-    document: {
-      readyState: 'complete', body: {},
-      createElement: () => ({}), documentElement: { appendChild() {} },
-      querySelector: selector => selector === 'video' ? video : selector === '.ad-showing' ? {} : null,
-    },
-    setInterval: callback => { skip = callback; },
-    MutationObserver: class { observe() {} },
-  });
-  skip();
-  assert.equal(sought, false);
+const showAd = (p, on = true) => p.document.querySelector('#movie_player').classList.toggle('ad-showing', on);
+const seeks = p => p.log.filter(entry => entry.startsWith('seek:'));
+
+test('an ad is skipped when the player starts showing one', async () => {
+  const p = adPage();
+  const video = p.addVideo();
+  video.setDuration(180);
+  await settle();
+  assert.deepEqual(seeks(p), []);
+
+  video.load();
+  video.setDuration(15);
+  await settle();
+  showAd(p);
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:15']);
+});
+
+test('an ad already showing when its media loads is skipped', async () => {
+  const p = adPage();
+  const video = p.addVideo();
+  showAd(p);
+  video.load();
+  await settle();
+  assert.deepEqual(seeks(p), []);
+  video.setDuration(20);
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:20']);
+});
+
+test('a skip button that appears during the ad is clicked', async () => {
+  const p = adPage();
+  const video = p.addVideo(undefined, { duration: Infinity });
+  showAd(p);
+  video.fire('playing');
+  await settle();
+  assert.deepEqual(p.log, []);
+
+  p.document.querySelector('#movie_player').insertAdjacentHTML('beforeend', '<button class="ytp-ad-skip-button-modern"></button>');
+  video.fire('timeupdate');
+  await settle();
+  assert.deepEqual(p.log, ['click:ytp-ad-skip-button-modern']);
+
+  showAd(p, false);
+  await settle();
+  video.fire('timeupdate');
+  await settle();
+  assert.deepEqual(p.log, ['click:ytp-ad-skip-button-modern']);
+});
+
+test('ad skipping never seeks to infinity or changes playback rate', async () => {
+  const p = adPage();
+  const video = p.addVideo(undefined, { duration: Infinity });
+  video.fire('loadstart');
+  await settle();
+  showAd(p);
+  await settle();
+  video.fire('timeupdate');
+  await settle();
+  assert.deepEqual(seeks(p), []);
   assert.equal(video.playbackRate, 1);
+});
+
+test('music without an ad is never seeked', async () => {
+  const p = adPage();
+  const video = p.addVideo();
+  video.load();
+  video.setDuration(180);
+  video.fire('playing');
+  for (let tick = 0; tick < 8; tick++) video.fire('timeupdate');
+  p.document.querySelector('#movie_player').classList.add('playing-mode');
+  await settle();
+  assert.deepEqual(seeks(p), []);
+});
+
+test('an ad already playing at injection is skipped', async () => {
+  const p = page(PLAYER);
+  p.addVideo(undefined, { duration: 25 });
+  showAd(p);
+  p.run('src/scripts/ad-blocker.js');
+  assert.deepEqual(seeks(p), ['seek:25']);
+});
+
+test('a player created after injection is watched', async () => {
+  const p = adPage('');
+  await settle();
+  p.document.body.insertAdjacentHTML('beforeend', PLAYER);
+  const video = p.addVideo();
+  video.setDuration(10);
+  await settle();
+  showAd(p);
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:10']);
+});
+
+test('a replaced player is watched', async () => {
+  const p = adPage();
+  p.addVideo().setDuration(180);
+  await settle();
+  p.document.querySelector('ytmusic-player').innerHTML = '<div id="movie_player"></div>';
+  const video = p.addVideo();
+  video.setDuration(12);
+  await settle();
+  showAd(p);
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:12']);
+});
+
+test('steady playback after an ad does no page queries and schedules no timers', async () => {
+  const p = adPage();
+  const video = p.addVideo();
+  video.setDuration(180);
+  video.fire('playing');
+  await settle();
+  showAd(p);
+  await settle();
+  showAd(p, false);
+  await settle();
+  const querySelector = p.window.Document.prototype.querySelector;
+  let queries = 0;
+  p.window.Document.prototype.querySelector = function (...args) {
+    queries++;
+    return querySelector.apply(this, args);
+  };
+  for (let tick = 0; tick < 240; tick++) video.fire('timeupdate');
+  await settle();
+  assert.equal(queries, 0);
+  assert.deepEqual(p.timers, []);
 });
 
 test('slow initialization is not falsely covered with a network error', () => {
   let overlays = 0;
   const listeners = {};
-  runInNewContext(read('error-handler'), {
+  runInNewContext(source('src/scripts/error-handler.js'), {
     document: {
       readyState: 'complete',
       getElementById: () => null,
