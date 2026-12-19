@@ -97,7 +97,7 @@ page summary. It names any installed TuneBar it found as `untouched`. Ends with
 | Window width | `tv ax resize <w> <h>` | Only to measure YouTube Music's responsive layout. The app always opens at 400x600. |
 | Find / inspect | `tv ax find "<label>" [role]`, `tv ax dump [depth]`, `tv state` | `tv state` prints the web area, player heading (track title), seek value and the Play/Pause button. |
 | Tray left click | `tv ax tray-press` | Toggles the player. Works only when the tray icon is visible (`tv ax tray-frame`). AXPress does not take focus from the player. |
-| Real tray click | `tv ax tray-click [hold_ms]` | Moves the pointer to the icon and clicks. Use it for anything that depends on focus, such as "a second click hides the player". It refuses (exit 3) when another app's element is under the icon's center, such as a menu bar manager or the frontmost app's menus. |
+| Real tray click | `tv ax tray-click [hold_ms 0-5000]` | Moves the pointer to the icon and clicks. Use it for anything that depends on focus, such as "a second click hides the player". It refuses (exit 3) when another app's element is under the icon's center, such as a menu bar manager or the frontmost app's menus. |
 | Tray right-click menu | `tv ax tray-menu`, `tv ax tray-menu-press "<item>"` | Items: `Open TuneBar`, `Reload YouTube Music`, `Launch at Login`, `Picture in Picture`, `Quit TuneBar`. |
 
 Stable handles are YouTube Music's ARIA labels and the native menu titles above. Do

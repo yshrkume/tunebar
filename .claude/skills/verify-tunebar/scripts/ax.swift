@@ -192,7 +192,9 @@ case "tray-press":
     guard r == .success else { die("AXPress on tray icon failed: \(r.rawValue)", 1) }
     print("pressed tray icon")
 case "tray-click":
-    let hold = args.count > 3 ? UInt32(args[3]) ?? 50 : 50
+    // Bounded so the hold can never overflow and leave the button pressed.
+    let hold = args.count > 3 ? UInt32(args[3]) ?? UInt32.max : 50
+    guard hold <= 5_000 else { die("usage: ax tray-click <pid> [hold_ms 0-5000]") }
     guard let item = trayItem(app), click(item, .left, holdMs: hold) else { die("no tray icon for pid \(pid)", 1) }
     print("clicked tray icon")
 case "tray-menu", "tray-menu-press":
