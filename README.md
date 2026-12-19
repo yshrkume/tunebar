@@ -1,4 +1,6 @@
-# TuneBar
+<p align="center"><img src=".github/assets/icon.png" width="128" height="128" alt="TuneBar app icon"></p>
+
+<h1 align="center">TuneBar</h1>
 
 macOS menu bar player for YouTube Music, built with [Tauri v2](https://v2.tauri.app/).
 It is validated on the current macOS only.
