@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+# Measure a TuneBar build: bundle size, launch latency, show latency, and
+# steady-state CPU / memory / wakeups. See scripts/bench/README.md.
+#
+# Bench builds use their own identifier (bench.conf.json), so they never talk
+# to the installed TuneBar or to a "TuneBar Verify" instance another session
+# may be driving, and they keep their own WebKit data store.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+OUT="$REPO/src-tauri/target/bench"
+IDENT="com.yshrkume.tunebar.bench"
+SOCK="/tmp/${IDENT//./_}_si.sock"
+LOCK="/tmp/${IDENT//./_}_bench.lock"
+PROC_PATTERN="TuneBar Bench.app/Contents/MacOS/tunebar"
+DEFAULT_APP="$REPO/src-tauri/target/release/bundle/macos/TuneBar Bench.app"
+AX="$OUT/ax"
+AX_SRC="$REPO/.claude/skills/verify-tunebar/scripts/ax.swift"
+
+die() { echo "tunebar-bench: $*" >&2; exit 1; }
+
+tools() {
+  mkdir -p "$OUT"
+  for t in procstat benchax; do
+    if [[ ! -x "$OUT/$t" || "$HERE/$t.swift" -nt "$OUT/$t" ]]; then
+      swiftc -O -o "$OUT/$t" "$HERE/$t.swift" 2>&1 | grep -v 'warning:' >&2 || true
+      [[ -x "$OUT/$t" ]] || die "could not compile $t.swift"
+    fi
+  done
+  if [[ ! -x "$AX" || "$AX_SRC" -nt "$AX" ]]; then
+    swiftc -O -o "$AX" "$AX_SRC" 2>&1 | grep -v 'warning:' >&2 || true
+  fi
+}
+
+bin_of() { echo "$1/Contents/MacOS/tunebar"; }
+# Match on the executable path, not the command line: shells and scripts whose
+# arguments mention the bundle path must never match.
+bench_pid() {
+  local p
+  for p in $(pgrep -x tunebar || true); do
+    [[ "$(ps -p "$p" -o comm= 2>/dev/null)" == *"/$PROC_PATTERN" ]] && echo "$p"
+  done
+  return 0
+}
+
+# One bench run at a time: the instance is found by path, so two runs would stop
+# each other's. flock(2) on fd 9 belongs to the open file, which compare's
+# subshells share and the kernel releases when the last holder exits, so a dead
+# run never leaves a stale lock to take over.
+take_lock() {
+  [[ -n "${LOCK_HELD:-}" ]] && return 0
+  exec 9>>"$LOCK"
+  python3 -I -c 'import fcntl; fcntl.flock(0, fcntl.LOCK_EX | fcntl.LOCK_NB)' <&9 2>/dev/null \
+    || die "another tunebar-bench run holds $LOCK"
+  LOCK_HELD=1
+}
+
+# Stop the instance this run started.
+on_exit() {
+  if [[ -n "${LOCK_HELD:-}" && -n "${OWNS_INSTANCE:-}" ]]; then cmd_stop; fi
+  return 0
+}
+
+require_quiet() {
+  take_lock
+  [[ -z "$(bench_pid)" ]] || die "a TuneBar Bench process is already running ($(bench_pid)); run: tunebar-bench stop"
+  # Any bench instance from here on was started by this run: stop it however the
+  # run ends, including Ctrl-C while a launch is still waiting for the page.
+  OWNS_INSTANCE=1
+  trap on_exit EXIT
+}
+
+cmd_stop() {
+  local pid; pid="$(bench_pid)"
+  for p in $pid; do
+    kill -TERM "$p"
+    for _ in $(seq 1 20); do ps -p "$p" >/dev/null || break; sleep 0.1; done
+    ps -p "$p" >/dev/null && kill -KILL "$p"
+  done
+  # SIGTERM skips the single-instance plugin's cleanup, so drop a stale socket.
+  [[ -z "$(bench_pid)" ]] && rm -f "$SOCK"
+  return 0
+}
+
+set_hidden() { "$OUT/benchax" hide "$1" "$2"; }
+
+launch_ready() {
+  local app="$1"
+  local line; line="$("$OUT/benchax" launch "$app" 60)" || { cmd_stop; die "launch did not reach the ready page: $line"; }
+  echo "$line"
+}
+
+stats() {
+  python3 -I -c '
+import statistics, sys
+xs = sorted(float(x) for x in sys.stdin.read().split())
+if not xs: print("n=0"); sys.exit()
+p95 = xs[min(len(xs) - 1, round(0.95 * (len(xs) - 1)))]
+print(f"n={len(xs)} median={statistics.median(xs):.1f} p95={p95:.1f} min={xs[0]:.1f} max={xs[-1]:.1f}")'
+}
+
+cmd_size() {
+  local app="${1:-$DEFAULT_APP}" dmg="${2:-}"
+  [[ -d "$app" ]] || die "no app at $app"
+  echo "app_kib=$(du -sk "$app" | cut -f1) binary_bytes=$(stat -f %z "$(bin_of "$app")")"
+  if [[ -n "$dmg" ]]; then echo "dmg_bytes=$(stat -f %z "$dmg")"; fi
+}
+
+# Process start -> rendered YouTube Music page, with a warm WebKit data store.
+cmd_launch() {
+  local app="${1:-$DEFAULT_APP}" n="${2:-10}" errors=0
+  tools; require_quiet
+  local f; f="$(mktemp)"
+  for i in $(seq 1 "$n"); do
+    if line="$("$OUT/benchax" launch "$app" 60)"; then
+      echo "launch $i $line"
+      sed -nE 's/.*ready_ms=([0-9]+).*/\1/p' <<<"$line" >> "$f"
+    else
+      echo "launch $i ERROR $line"; errors=$((errors + 1))
+    fi
+    cmd_stop; sleep 1
+  done
+  echo "launch_ready_ms $(stats < "$f") errors=$errors"
+  rm -f "$f"
+}
+
+# Hidden player -> visible player via a second launch (single-instance show).
+cmd_show() {
+  local app="${1:-$DEFAULT_APP}" n="${2:-10}" f
+  tools; require_quiet; launch_ready "$app" >/dev/null
+  f="$(mktemp)"
+  "$OUT/benchax" show "$(bench_pid)" "$(bin_of "$app")" "$n" | tee /dev/stderr | sed -nE 's/show_ms=//p' > "$f"
+  echo "show_ms $(stats < "$f")"
+  rm -f "$f"; cmd_stop
+}
+
+visible() { [[ -n "$("$AX" windows "$1" 2>/dev/null)" ]]; }
+
+# Sample a state over the app and its WebKit helpers, per PID. The label gets
+# _INVALID if the window was not in the wanted visibility at both ends (the player
+# auto-hides when another app takes focus), or if a process exited during the
+# sample: its counters leave the total, so the interval's work is unknown.
+sample() {
+  local pid="$1" secs="$2" label="$3" want="$4" s0 s1
+  visible "$pid" && v0=1 || v0=0
+  s0="$("$OUT/procstat" "$pid")"
+  sleep "$secs"
+  s1="$("$OUT/procstat" "$pid")"
+  visible "$pid" && v1=1 || v1=0
+  [[ $v0 == "$want" && $v1 == "$want" ]] || label="${label}_INVALID"
+  S0="$s0" S1="$s1" LABEL="$label" SECS="$secs" python3 -I -c '
+import os
+def parse(text):
+    # pid name cpu_ns phys_footprint idle_wakeups interrupt_wakeups
+    rows = (line.split() for line in text.splitlines() if line.strip())
+    return {f[0]: (int(f[-4]), int(f[-3]), int(f[-2]) + int(f[-1])) for f in rows}
+s0, s1, secs, label = parse(os.environ["S0"]), parse(os.environ["S1"]), float(os.environ["SECS"]), os.environ["LABEL"]
+if set(s0) - set(s1) and not label.endswith("_INVALID"):
+    label += "_INVALID"
+cpu = sum(c - s0.get(p, (0, 0, 0))[0] for p, (c, _, _) in s1.items())
+wk = sum(w - s0.get(p, (0, 0, 0))[2] for p, (_, _, w) in s1.items())
+mem = sum(m for _, m, _ in s1.values())
+print(f"{label} cpu_pct={cpu / 1e9 / secs * 100:.2f} wakeups_per_s={wk / secs:.1f} footprint_mib={mem / 1048576:.0f} procs={len(s1)}")'
+}
+
+seek_value() { "$AX" find "$1" "Seek slider" AXSlider 2>/dev/null | sed -nE 's/.*value="([0-9]+)".*/\1/p' | head -1; }
+
+# Show the player (second launch) and wait until the seek slider is past 0 s.
+wait_playing() {
+  local app="$1" pid="$2" v
+  for _ in $(seq 1 20); do
+    "$(bin_of "$app")" >/dev/null 2>&1 9>&-; sleep 1
+    v="$(seek_value "$pid")"
+    [[ -n "$v" && "$v" -gt 0 ]] && { echo "$v"; return 0; }
+  done
+  return 1
+}
+
+first_play_button() {
+  "$AX" dump "$1" 60 | sed -nE 's/.*AXButton title="(Play [^"]+)".*/\1/p' | grep -v '^Play all$' | head -1
+}
+
+# Steady-state cost in the states a menu-bar player spends its time in.
+# The bench data store is preset to volume 0 / muted (see README), so playback is silent.
+cmd_steady() {
+  local app="${1:-$DEFAULT_APP}" secs="${2:-60}" rounds="${3:-1}"
+  tools; require_quiet
+  for r in $(seq 1 "$rounds"); do
+    launch_ready "$app" >/dev/null
+    local pid; pid="$(bench_pid)"
+    sleep 10
+    sample "$pid" "$secs" "round=$r paused_visible" 1
+    set_hidden "$pid" 1; sleep 5
+    sample "$pid" "$secs" "round=$r paused_hidden" 0
+    "$(bin_of "$app")" >/dev/null 2>&1 9>&-; sleep 1
+    local name; name="$(first_play_button "$pid")"
+    [[ -n "$name" ]] || { cmd_stop; die "no Play <playlist> button on the page"; }
+    "$AX" press "$pid" "$name" AXButton >/dev/null
+    local seek0 seek1
+    seek0="$(wait_playing "$app" "$pid")" || { echo "round=$r playback_check FAILED to start"; cmd_stop; sleep 2; continue; }
+    sleep 2
+    sample "$pid" "$secs" "round=$r playing_visible" 1
+    set_hidden "$pid" 1; sleep 5
+    sample "$pid" "$secs" "round=$r playing_hidden" 0
+    "$(bin_of "$app")" >/dev/null 2>&1 9>&-; sleep 1
+    seek1="$(seek_value "$pid")"
+    echo "round=$r playback_check seek ${seek0}s -> ${seek1:-?}s"
+    cmd_stop; sleep 2
+  done
+}
+
+# Compare builds with every measurement interleaved (A, B, C, ...) so load
+# from other work on the machine hits every side alike.
+cmd_compare() {
+  local n="$1" secs="$2" rounds="$3"; shift 3
+  [[ $# -ge 2 ]] || die "usage: compare <launches> <steady_secs> <rounds> <appA> <appB> [appC...]"
+  local apps=("$@") sides=(A B C D E F G H) log i
+  tools; require_quiet
+  log="$OUT/compare-$(date +%Y%m%d-%H%M%S).log"
+  for i in "${!apps[@]}"; do
+    [[ -d "${apps[$i]}" ]] || die "no app at ${apps[$i]}"
+    echo "${sides[$i]}=${apps[$i]}" | tee -a "$log"
+  done
+  uptime | tee -a "$log"
+  for _ in $(seq 1 "$n"); do
+    for i in "${!apps[@]}"; do
+      cmd_launch "${apps[$i]}" 1 | sed -n "s/^launch 1 /${sides[$i]} launch /p" | tee -a "$log"
+    done
+  done
+  for _ in $(seq 1 "$n"); do
+    for i in "${!apps[@]}"; do
+      cmd_show "${apps[$i]}" 1 2>&1 | grep "^show_ms=" | sed "s/^/${sides[$i]} /" | tee -a "$log"
+    done
+  done
+  for r in $(seq 1 "$rounds"); do
+    for i in "${!apps[@]}"; do
+      cmd_steady "${apps[$i]}" "$secs" 1 | sed "s/^round=1/${sides[$i]} round=$r/" | tee -a "$log"
+    done
+  done
+  uptime | tee -a "$log"
+  python3 -I "$HERE/summarize.py" "$log"
+}
+
+case "${1:-help}" in
+  compare) shift; cmd_compare "$@" ;;
+  size) shift; cmd_size "$@" ;;
+  launch) shift; cmd_launch "$@" ;;
+  show) shift; cmd_show "$@" ;;
+  steady) shift; cmd_steady "$@" ;;
+  stop) cmd_stop ;;
+  *)
+    cat <<EOF
+usage: tunebar-bench <command> [app] [args]
+  size   [app] [dmg]           bundle, binary and dmg size
+  launch [app] [n=10]          process start -> rendered page (warm data store)
+  show   [app] [n=10]          hidden -> visible via second launch
+  steady [app] [secs=60] [rounds=1]
+                               CPU %, wakeups/s, footprint: paused/playing x visible/hidden
+  compare <launches> <steady_secs> <rounds> <appA> <appB> [appC...]
+                               interleaved comparison of builds, summary table
+  stop                         stop the bench instance
+app defaults to $DEFAULT_APP
+build it with: CI=true npm run tauri build -- --bundles app,dmg --config scripts/bench/bench.conf.json
+EOF
+    ;;
+esac
