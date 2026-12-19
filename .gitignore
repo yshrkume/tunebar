@@ -1,10 +1,6 @@
 # Dependencies
 node_modules/
 
-# Build output
-dist/
-dist-ssr/
-
 # Rust / Tauri build output
 src-tauri/target/
 

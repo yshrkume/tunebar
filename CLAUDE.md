@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-TuneBar is a macOS menu bar YouTube Music player built with Tauri v2 + Vanilla TypeScript + Vite + Rust.
+TuneBar is a macOS menu bar YouTube Music player built with Tauri v2 + Rust, plus vanilla JS injected into the YouTube Music page.
 
 ## Commands
 
