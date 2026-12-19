@@ -12,6 +12,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 OUT="$REPO/src-tauri/target/bench"
 IDENT="com.yshrkume.tunebar.bench"
 SOCK="/tmp/${IDENT//./_}_si.sock"
+LOCK="/tmp/${IDENT//./_}_bench.lock"
 PROC_PATTERN="TuneBar Bench.app/Contents/MacOS/tunebar"
 DEFAULT_APP="$REPO/src-tauri/target/release/bundle/macos/TuneBar Bench.app"
 AX="$OUT/ax"
@@ -43,11 +44,34 @@ bench_pid() {
   return 0
 }
 
+# One bench run at a time: the instance is found by path, so two runs would stop
+# each other's. The lock holds the run's PID; compare's subcommands share it.
+take_lock() {
+  [[ "$(cat "$LOCK/pid" 2>/dev/null)" == "$$" ]] && return 0
+  if ! mkdir "$LOCK" 2>/dev/null; then
+    local holder; holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
+    [[ -n "$holder" ]] && ! kill -0 "$holder" 2>/dev/null || die "another tunebar-bench run (${holder:-starting}) holds $LOCK"
+    rm -rf "$LOCK"; mkdir "$LOCK" 2>/dev/null || die "another tunebar-bench run took $LOCK"
+  fi
+  echo "$$" > "$LOCK/pid"
+  trap on_exit EXIT
+}
+
+# Stop the instance this run started, and drop the lock in the shell that took it.
+on_exit() {
+  [[ "$(cat "$LOCK/pid" 2>/dev/null)" == "$$" ]] || return 0
+  if [[ -n "${OWNS_INSTANCE:-}" ]]; then cmd_stop; fi
+  if [[ $BASHPID == "$$" ]]; then rm -rf "$LOCK"; fi
+  return 0
+}
+
 require_quiet() {
+  take_lock
   [[ -z "$(bench_pid)" ]] || die "a TuneBar Bench process is already running ($(bench_pid)); run: tunebar-bench stop"
   # Any bench instance from here on was started by this run: stop it however the
   # run ends, including Ctrl-C while a launch is still waiting for the page.
-  trap cmd_stop EXIT
+  OWNS_INSTANCE=1
+  trap on_exit EXIT
 }
 
 cmd_stop() {
@@ -195,7 +219,7 @@ cmd_compare() {
   local n="$1" secs="$2" rounds="$3"; shift 3
   [[ $# -ge 2 ]] || die "usage: compare <launches> <steady_secs> <rounds> <appA> <appB> [appC...]"
   local apps=("$@") sides=(A B C D E F G H) log i
-  tools
+  tools; require_quiet
   log="$OUT/compare-$(date +%Y%m%d-%H%M%S).log"
   for i in "${!apps[@]}"; do
     [[ -d "${apps[$i]}" ]] || die "no app at ${apps[$i]}"
