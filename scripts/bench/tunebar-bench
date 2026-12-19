@@ -16,7 +16,7 @@ LOCK="/tmp/${IDENT//./_}_bench.lock"
 PROC_PATTERN="TuneBar Bench.app/Contents/MacOS/tunebar"
 DEFAULT_APP="$REPO/src-tauri/target/release/bundle/macos/TuneBar Bench.app"
 AX="$OUT/ax"
-AX_SRC="$REPO/.claude/skills/verify-tunebar/scripts/ax.swift"
+AX_SRC="$REPO/.agents/skills/verify-tunebar/scripts/ax.swift"
 
 die() { echo "tunebar-bench: $*" >&2; exit 1; }
 

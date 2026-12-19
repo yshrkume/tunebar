@@ -32,7 +32,7 @@ reviews:
       instructions: >-
         windows stays [] (the window is built in tray.rs). The CSP covers bundled local
         content only; it does not replace the capability boundary for the remote page.
-    - path: ".claude/skills/verify-tunebar/**"
+    - path: ".agents/skills/verify-tunebar/**"
       instructions: >-
         Verification must never reach the installed /Applications/TuneBar.app: the build
         keeps its own identifier, stop kills only the PID it started, and no global

@@ -1,6 +1,6 @@
 # TuneBar verification map
 
-This directory is the maintained source for verifying TuneBar's user-facing behavior. Read the index before driving the app, then use the matching feature file as the recipe. `tv` below means `.claude/skills/verify-tunebar/scripts/tunebar-verify`, run from the repo root.
+This directory is the maintained source for verifying TuneBar's user-facing behavior. Read the index before driving the app, then use the matching feature file as the recipe. `tv` below means `.agents/skills/verify-tunebar/scripts/tunebar-verify`, run from the repo root.
 
 ## Baseline preconditions
 

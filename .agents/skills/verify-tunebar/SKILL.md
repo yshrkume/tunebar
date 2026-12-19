@@ -14,7 +14,7 @@ which exposes YouTube Music's own ARIA labels (`Play`, `Pause`, `Next`, `Sign in
 Everything goes through one helper, run from the repo root:
 
 ```sh
-.claude/skills/verify-tunebar/scripts/tunebar-verify <command>
+.agents/skills/verify-tunebar/scripts/tunebar-verify <command>
 ```
 
 Below, `tv` means that path. `tv help` lists every command.

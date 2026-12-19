@@ -1,4 +1,4 @@
-# CLAUDE.md — TuneBar Project Instructions
+# AGENTS.md — TuneBar Project Instructions
 
 ## Project Overview
 
