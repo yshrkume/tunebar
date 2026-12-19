@@ -158,13 +158,15 @@ cmd_evidence() {
     echo "pid:     $pid"
     [[ $# -gt 0 ]] && echo "note:    $*"
     echo "windows: $("$AX" windows "$pid" | tr '\n' ' ')"
+    echo "url:     $("$AX" url "$pid" | head -1)"
     echo "## state"; state_summary "$pid"
     echo "## ax tree"; "$AX" dump "$pid" 60
   } > "$out"
   echo "$out"
   if "$AX" permissions | grep -q 'screen_recording=true'; then
-    local frame; frame="$("$AX" windows "$pid" | head -1 | sed -nE 's/.*frame=([0-9-]+),([0-9-]+) ([0-9]+)x([0-9]+).*/\1,\2,\3,\4/p')"
-    [[ -n "$frame" ]] && screencapture -x -R "$frame" "$dir/$name.png" && echo "$dir/$name.png"
+    # Capture the player window alone, so nothing stacked above it leaks into the PNG.
+    local wid; wid="$("$AX" window-id "$pid" 2>/dev/null)" || wid=""
+    [[ -n "$wid" ]] && screencapture -x -o -l "$wid" "$dir/$name.png" && echo "$dir/$name.png"
   fi
 }
 
@@ -208,7 +210,9 @@ Commands:
   remote <cmd>              send --remote toggle|play|pause|next|previous to the verify instance
   state                     page title, player heading, seek value, Play/Pause button
   ax <sub> [args]           raw AX helper on the verify pid: windows | dump [depth] | find <name> [role]
-                            | press <name> [role] | tray-frame | tray-press | tray-menu | tray-menu-press <title>
+                            | press <name> [role] | press-child <name> <role> <childRole>
+                            | set <name> <role> <value> | key <[cmd+][shift+]key> | url | resize <w> <h>
+                            | window-id | tray-frame | tray-press | tray-menu | tray-menu-press <title>
   evidence <name> [note]    write AX proof (+ PNG if Screen Recording is granted) to $EVIDENCE_ROOT/<run>/
   stop                      stop only the instance this tool started; keeps evidence
   reset-data                delete the verify build's WebKit/cookie data (never the installed app's)

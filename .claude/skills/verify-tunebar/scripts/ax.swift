@@ -5,6 +5,12 @@
 //   ax dump <pid> [maxDepth]                  print the AX tree of the app's windows
 //   ax find <pid> <name> [role]               print matching elements (exit 1 if none)
 //   ax press <pid> <name> [role]              AXPress the first matching element
+//   ax press-child <pid> <name> <role> <childRole>  AXPress the first <childRole> under it
+//   ax set <pid> <name> <role> <value>        focus the element and set its AXValue
+//   ax key <pid> <[cmd+][shift+]key>          post a key event to <pid> only
+//   ax url <pid>                              AXURL of each web area (location.href)
+//   ax resize <pid> <w> <h>                   resize the first window
+//   ax window-id <pid>                        CGWindowID of the on-screen TuneBar window
 //   ax tray-frame <pid>                       print the tray icon frame and whether it is on-screen
 //   ax tray-press <pid>                       left-click the tray icon (AXPress)
 //   ax tray-menu <pid>                        open the tray context menu and print items
@@ -189,6 +195,88 @@ case "tray-menu", "tray-menu-press":
         guard r == .success else { die("AXPress on menu item failed: \(r.rawValue)", 1) }
         print("pressed menu item \"\(args[3])\"")
     }
+case "press-child":
+    // Press the first <childRole> under the element named <name>: for unlabeled buttons.
+    guard args.count >= 6 else { die("usage: ax press-child <pid> <name> <role> <childRole>") }
+    var parent: AXUIElement?
+    for w in windows(app) {
+        _ = walk(w, depth: 0, maxDepth: 60) { el, _ in
+            if matches(el, args[3], args[4]) { parent = el; return true }
+            return false
+        }
+    }
+    guard let p = parent else { die("no element named \"\(args[3])\" with role \(args[4])", 1) }
+    var child: AXUIElement?
+    _ = walk(p, depth: 0, maxDepth: 10) { el, d in
+        if d > 0, str(el, kAXRoleAttribute) == args[5] { child = el; return true }
+        return false
+    }
+    guard let c = child else { die("no \(args[5]) under \(describe(p))", 1) }
+    let r = AXUIElementPerformAction(c, kAXPressAction as CFString)
+    guard r == .success else { die("AXPress failed: \(r.rawValue)", 1) }
+    print("pressed \(describe(c)) under \(describe(p))")
+case "resize":
+    guard args.count >= 5, let w = Double(args[3]), let h = Double(args[4]), let win = windows(app).first else { die("usage: ax resize <pid> <w> <h> (window must be shown)") }
+    var size = CGSize(width: w, height: h)
+    let v = AXValueCreate(.cgSize, &size)!
+    let r = AXUIElementSetAttributeValue(win, kAXSizeAttribute as CFString, v)
+    guard r == .success else { die("resize failed: \(r.rawValue)", 1) }
+    print("window \(frame(win))")
+case "window-id":
+    // CGWindowID of this pid's on-screen TuneBar window, for `screencapture -l` (captures
+    // only that window, so dialogs or windows above it never end up in the evidence).
+    let infos = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
+    guard let info = infos.first(where: { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowName as String] as? String) == "TuneBar" }),
+          let id = info[kCGWindowNumber as String] as? Int else { die("no on-screen TuneBar window for pid \(pid)", 1) }
+    print(id)
+case "url":
+    // AXURL of each web area: the top document's location.href, then any frames.
+    for w in windows(app) {
+        _ = walk(w, depth: 0, maxDepth: 60) { el, _ in
+            if str(el, kAXRoleAttribute) == "AXWebArea", let u = attr(el, "AXURL") as? URL {
+                print(u.absoluteString)
+            }
+            return false
+        }
+    }
+case "set":
+    guard args.count >= 6 else { die("usage: ax set <pid> <name> <role> <value>") }
+    var target: AXUIElement?
+    for w in windows(app) {
+        _ = walk(w, depth: 0, maxDepth: 60) { el, _ in
+            if matches(el, args[3], args[4]) { target = el; return true }
+            return false
+        }
+    }
+    guard let el = target else { die("no element named \"\(args[3])\" with role \(args[4])", 1) }
+    AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    let r = AXUIElementSetAttributeValue(el, kAXValueAttribute as CFString, args[5] as CFString)
+    guard r == .success else { die("set AXValue failed: \(r.rawValue)", 1) }
+    print("set \(describe(el)) to \"\(args[5])\"")
+case "key":
+    // Keyboard event posted to this pid only (never the session event tap).
+    guard args.count >= 4 else { die("usage: ax key <pid> <[cmd+][shift+][alt+]key>") }
+    let codes: [String: CGKeyCode] = ["[": 33, "]": 30, "return": 36, "escape": 53, "left": 123,
+        "right": 124, "space": 49, "pagedown": 121, "end": 119, "h": 4, "l": 37, "y": 16, "r": 15, "delete": 51]
+    var flags: CGEventFlags = []
+    var key = ""
+    for part in args[3].lowercased().split(separator: "+").map(String.init) {
+        switch part {
+        case "cmd": flags.insert(.maskCommand)
+        case "shift": flags.insert(.maskShift)
+        case "alt": flags.insert(.maskAlternate)
+        case "ctrl": flags.insert(.maskControl)
+        default: key = part
+        }
+    }
+    guard let code = codes[key] else { die("unknown key \(key)") }
+    for down in [true, false] {
+        guard let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else { die("CGEvent failed") }
+        e.flags = flags
+        e.postToPid(pid)
+        usleep(30_000)
+    }
+    print("key \(args[3]) -> pid \(pid)")
 default:
     die("unknown command \(args[1])")
 }

@@ -37,9 +37,10 @@ Below, `tv` means that path. `tv help` lists every command.
   `TuneBar Verify` process exists. It will not adopt one it did not start.
 - **No global input.** Never use `osascript ... keystroke`, `key code`, or synthetic
   media keys. They go to whatever app is frontmost or to the user's Now Playing app.
-  Use AX actions on the verify PID only (`tv ax press ...`). The one synthetic event
-  the helper posts is a right click on the verify tray icon, and only when that icon
-  is inside the menu bar strip.
+  Use AX actions on the verify PID only (`tv ax press ...`). The helper posts only two
+  kinds of synthetic event: keys sent with `tv ax key`, which go to the verify PID
+  alone (`CGEvent.postToPid`), and a right click on the verify tray icon, only when
+  that icon is inside the menu bar strip.
 - Playback is audible on the user's speakers. Pause (`tv remote pause`) as soon as a
   proof is captured.
 
@@ -89,6 +90,11 @@ page summary. It names any installed TuneBar it found as `untouched`. Ends with
 | Reopen from Finder/Dock | `tv reopen` | `open` the bundle → `RunEvent::Reopen`. Activates the app. The window hides as soon as another app takes focus again. |
 | Remote command | `tv remote toggle\|play\|pause\|next\|previous` | Same path as `tunebar --remote <cmd>`. Exits 0 and delivers to the verify instance only. |
 | Press a page control | `tv ax press "<label>" [AXRole]` | Exact AXTitle/AXDescription/AXValue match. E.g. `tv ax press "Play Christmas Hits" AXButton`, `tv ax press Pause AXButton`, `tv ax press "Sign in" AXLink`. |
+| Press an unlabeled control | `tv ax press-child "<label>" <role> <childRole>` | Presses the first `<childRole>` under the labeled element, e.g. `tv ax press-child Settings AXGroup AXButton`. |
+| Type into a field | `tv ax set "<label>" <role> "<text>"`, then `tv ax key return` | Search: `tv ax press "Initiate search" AXButton`, `tv ax set "" AXComboBox "yoasobi idol"`, `tv ax key return`. |
+| Keyboard shortcut | `tv ax key cmd+[` (also `cmd+]`, `cmd+shift+h`, `escape`, `pagedown`, ...) | Delivered to the verify PID only. Prove delivery with a positive control (type a letter into a focused field) before reading a "no effect" result. |
+| Current page | `tv ax url` | The top document's `location.href` (AXURL of the web area). |
+| Window width | `tv ax resize <w> <h>` | Only to measure YouTube Music's responsive layout. The app always opens at 400x600. |
 | Find / inspect | `tv ax find "<label>" [role]`, `tv ax dump [depth]`, `tv state` | `tv state` prints the web area, player heading (track title), seek value and the Play/Pause button. |
 | Tray left click | `tv ax tray-press` | Toggles the player. Works only when the tray icon is visible (`tv ax tray-frame`). |
 | Tray right-click menu | `tv ax tray-menu`, `tv ax tray-menu-press "<item>"` | Items: `Open TuneBar`, `Reload YouTube Music`, `Launch at Login`, `Picture in Picture`, `Quit TuneBar`. |
@@ -113,9 +119,9 @@ tv evidence <step-name> "what was just done"
 ```
 
 This writes `.verify-artifacts/tunebar/<run-id>/<step-name>.txt` with the time, commit,
-PID, window list, state summary and full AX tree. When Screen Recording is granted, it
-also writes `<step-name>.png`, a capture of the player window's screen region. Pixels
-from any window above it end up in the PNG too, so check it before sharing.
+PID, window list, URL, state summary and full AX tree. When Screen Recording is granted,
+it also writes `<step-name>.png`, a capture of the player window alone
+(`screencapture -l <window id>`), so dialogs or windows stacked above it never leak in.
 `.verify-artifacts/` is gitignored and survives `tv stop`.
 
 Proof standards:
