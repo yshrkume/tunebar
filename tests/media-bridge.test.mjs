@@ -315,3 +315,11 @@ test('an artist shown as plain text is reported without the album and year', asy
     { title: 'Silent Night', artist: 'Choir' },
   ]);
 });
+
+test('an artist link is reported whole, even with a "•" in its name', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  setTrack(p.document, 'Song A', ['Artist A • Artist B']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [{ title: 'Song A', artist: 'Artist A • Artist B' }]);
+});
