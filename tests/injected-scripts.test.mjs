@@ -117,6 +117,53 @@ test('a replaced player is watched', async () => {
   assert.deepEqual(seeks(p), ['seek:12']);
 });
 
+test('an ad overlay added to the player is skipped', async () => {
+  const p = adPage();
+  const video = p.addVideo(undefined, { duration: 30 });
+  video.fire('playing');
+  await settle();
+  p.document.querySelector('#movie_player').insertAdjacentHTML('beforeend', '<div class="ytp-ad-player-overlay"></div>');
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:30']);
+});
+
+test('an ad class on an element inside the player is skipped', async () => {
+  const p = adPage();
+  const video = p.addVideo(undefined, { duration: 30 });
+  const ads = p.document.createElement('div');
+  p.document.querySelector('#movie_player').append(ads);
+  video.fire('playing');
+  await settle();
+  ads.className = 'ad-interrupting';
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:30']);
+});
+
+test('an ad on a video playing since before injection is skipped', async () => {
+  const p = page(PLAYER);
+  const video = p.addVideo(undefined, { duration: 25 });
+  video.play();
+  await settle();
+  p.run('src/scripts/ad-blocker.js');
+  await settle();
+  assert.deepEqual(seeks(p), []);
+  showAd(p);
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:25']);
+});
+
+test('an ad is seeked to its end once', async () => {
+  const p = adPage();
+  const video = p.addVideo(undefined, { duration: 15 });
+  video.fire('playing');
+  await settle();
+  showAd(p);
+  await settle();
+  for (let tick = 0; tick < 4; tick++) video.fire('timeupdate');
+  await settle();
+  assert.deepEqual(seeks(p), ['seek:15']);
+});
+
 test('steady playback after an ad does no page queries and schedules no timers', async () => {
   const p = adPage();
   const video = p.addVideo();

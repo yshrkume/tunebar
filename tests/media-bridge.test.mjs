@@ -39,6 +39,20 @@ test('queued commands run in order and invalid commands never run', async () => 
   assert.deepEqual(p.log, ['play', 'pause', 'click:next-button']);
 });
 
+test('a queued track skip waits for its button', async () => {
+  const p = bridgePage(PLAYER);
+  await settle();
+  p.bridge.runCommand('play');
+  p.bridge.runCommand('next');
+  p.addVideo();
+  await settle();
+  assert.deepEqual(p.log, ['play']);
+
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  await settle();
+  assert.deepEqual(p.log, ['play', 'click:next-button']);
+});
+
 test('a command runs at once when the video exists', async () => {
   const p = bridgePage();
   p.addVideo();
@@ -155,6 +169,69 @@ test('a re-rendered title area is followed', async () => {
   setTrack(p.document, 'Song B', ['Artist B']);
   await settle();
   assert.deepEqual(p.sent('update_track_info').at(-1), { title: 'Song B', artist: 'Artist B' });
+});
+
+test('a title area re-rendered while paused is followed', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  setTrack(p.document, 'Song A', ['Artist A']);
+  await settle();
+  const wrapper = p.document.querySelector('.content-info-wrapper');
+  wrapper.replaceWith(wrapper.cloneNode(true));
+  await settle();
+  setTrack(p.document, 'Song B', ['Artist B']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'Song A', artist: 'Artist A' },
+    { title: 'Song B', artist: 'Artist B' },
+  ]);
+});
+
+test('a player bar re-rendered while paused is followed', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  setTrack(p.document, 'Song A', ['Artist A']);
+  await settle();
+  p.document.querySelector('ytmusic-player-bar').outerHTML = PLAYER_BAR;
+  await settle();
+  setTrack(p.document, 'Song B', ['Artist B']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'Song A', artist: 'Artist A' },
+    { title: 'Song B', artist: 'Artist B' },
+  ]);
+});
+
+test('a player bar rendered after the last media event is followed', async () => {
+  const p = bridgePage(PLAYER);
+  p.addVideo().setDuration(180);
+  await settle();
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  setTrack(p.document, 'First Song', ['First Artist']);
+  await settle();
+  setTrack(p.document, 'Second Song', ['Second Artist']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'First Song', artist: 'First Artist' },
+    { title: 'Second Song', artist: 'Second Artist' },
+  ]);
+});
+
+test('a notification that keeps failing is retried once', async () => {
+  let attempts = 0;
+  const p = bridgePage(undefined, {
+    invoke: async () => {
+      attempts++;
+      throw new Error('ipc unavailable');
+    },
+  });
+  await settle();
+  assert.equal(attempts, 1);
+  assert.equal(p.timers.length, 1);
+  p.timers[0].callback();
+  await settle();
+  assert.equal(attempts, 2);
+  assert.equal(p.timers.length, 1);
 });
 
 test('a failed notification is sent again', async () => {

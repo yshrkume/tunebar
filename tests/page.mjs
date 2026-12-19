@@ -61,11 +61,28 @@ export function page(body = '', { invoke } = {}) {
       const video = document.createElement('video');
       let paused = true;
       let currentTime = 0;
-      const fire = type => setTimeout(() => video.dispatchEvent(new window.Event(type)), 0);
+      let seeking = false;
+      // Unreferenced, so a script that loops on media events fails its test instead of hanging the run.
+      const later = callback => setTimeout(callback, 0).unref();
+      const fire = type => later(() => video.dispatchEvent(new window.Event(type)));
       Object.defineProperties(video, {
         paused: { get: () => paused },
         duration: { get: () => duration },
-        currentTime: { get: () => currentTime, set: value => { log.push(`seek:${value}`); currentTime = value; } },
+        seeking: { get: () => seeking },
+        // A seek moves the position at once. WebKit fires timeupdate and seeked when it completes.
+        currentTime: {
+          get: () => currentTime,
+          set: value => {
+            log.push(`seek:${value}`);
+            currentTime = value;
+            seeking = true;
+            later(() => {
+              seeking = false;
+              video.dispatchEvent(new window.Event('timeupdate'));
+              video.dispatchEvent(new window.Event('seeked'));
+            });
+          },
+        },
       });
       video.play = () => {
         log.push('play');
