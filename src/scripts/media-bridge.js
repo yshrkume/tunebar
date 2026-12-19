@@ -7,14 +7,25 @@
     return document.querySelector("video");
   }
 
-  // Utility: simulate click on a button by selector
-  function clickButton(selector) {
-    const btn = document.querySelector(selector);
-    if (btn) {
-      btn.click();
-      return true;
+  // YouTube Music's track skip buttons, in the order to try them.
+  const NEXT_BUTTONS = [
+    ".next-button, .ytmusic-player-bar .next-button, tp-yt-paper-icon-button.next-button",
+    '[aria-label="Next"]',
+    ".ytp-next-button",
+  ];
+  const PREVIOUS_BUTTONS = [
+    ".previous-button, .ytmusic-player-bar .previous-button, tp-yt-paper-icon-button.previous-button",
+    '[aria-label="Previous"]',
+    ".ytp-prev-button",
+  ];
+  const skipButtons = { next: NEXT_BUTTONS, previous: PREVIOUS_BUTTONS, prev: PREVIOUS_BUTTONS };
+
+  function findButton(selectors) {
+    for (const selector of selectors) {
+      const button = document.querySelector(selector);
+      if (button) return button;
     }
-    return false;
+    return null;
   }
 
   const TITLE_SELECTOR = ".title.ytmusic-player-bar, .content-info-wrapper .title";
@@ -49,17 +60,11 @@
     },
 
     next() {
-      // Use YouTube Music's next button
-      clickButton(".next-button, .ytmusic-player-bar .next-button, tp-yt-paper-icon-button.next-button") ||
-        clickButton('[aria-label="Next"]') ||
-        clickButton(".ytp-next-button");
+      findButton(NEXT_BUTTONS)?.click();
     },
 
     previous() {
-      // Use YouTube Music's previous button
-      clickButton(".previous-button, .ytmusic-player-bar .previous-button, tp-yt-paper-icon-button.previous-button") ||
-        clickButton('[aria-label="Previous"]') ||
-        clickButton(".ytp-prev-button");
+      findButton(PREVIOUS_BUTTONS)?.click();
     },
 
     getState() {
@@ -125,10 +130,18 @@
     },
   };
 
+  // A queued command runs once it can act: every command needs the video, and a track skip
+  // also needs its button, which the player bar can render later.
+  function canRun(command) {
+    if (!getVideo()) return false;
+    const buttons = skipButtons[command];
+    return !buttons || Boolean(findButton(buttons));
+  }
+
   function flushPendingRemoteCommand() {
-    if (!getVideo()) return;
-    const commands = pendingCommands.splice(0);
-    for (const command of commands) window.__MUSIC_BRIDGE__.runCommand(command);
+    while (pendingCommands.length && canRun(pendingCommands[0])) {
+      window.__MUSIC_BRIDGE__.runCommand(pendingCommands.shift());
+    }
   }
 
   // Track and playback change detection
@@ -146,7 +159,7 @@
   const ancestorObserver = new MutationObserver(() => {
     if (!trackInfo?.isConnected) scheduleCheck();
   });
-  // Watches the whole document only while the title is missing or commands wait for a <video>.
+  // Watches the whole document only while the title is missing or a queued command cannot run.
   const pageObserver = new MutationObserver(scheduleCheck);
 
   // One check per task, however many events and mutations triggered it.
