@@ -45,6 +45,8 @@ page. The sample starts only once the seek slider is past 0 s, and the log
 records the seek position before and after. Pressing a page control can activate
 the app, and the player hides when focus returns to another app, so each sample
 checks the window state at both ends and is labelled `_INVALID` when it changed.
+A sample is also `_INVALID` when one of the processes exited during it, because
+that process's counters drop out of the total.
 A launch that times out prints what the page showed instead.
 
 ## Silent playback

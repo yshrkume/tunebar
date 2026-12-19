@@ -64,6 +64,8 @@ set_hidden() { "$OUT/benchax" hide "$1" "$2"; }
 launch_ready() {
   local app="$1"
   local line; line="$("$OUT/benchax" launch "$app" 60)" || { cmd_stop; die "launch did not reach the ready page: $line"; }
+  # This run now owns the instance: stop it however the run ends.
+  trap cmd_stop EXIT
   echo "$line"
 }
 
@@ -111,25 +113,33 @@ cmd_show() {
   rm -f "$f"; cmd_stop
 }
 
-# Sum CPU ns, footprint and wakeups over the app and its WebKit helpers.
-snapshot() { "$OUT/procstat" "$1" | awk '{cpu+=$3; mem+=$4; wk+=$5+$6; n++} END {print cpu, mem, wk, n}'; }
-
 visible() { [[ -n "$("$AX" windows "$1" 2>/dev/null)" ]]; }
 
-# Sample a state; the label gets _INVALID if the window was not in the wanted
-# visibility at both ends (the player auto-hides when another app takes focus).
+# Sample a state over the app and its WebKit helpers, per PID. The label gets
+# _INVALID if the window was not in the wanted visibility at both ends (the player
+# auto-hides when another app takes focus), or if a process exited during the
+# sample: its counters leave the total, so the interval's work is unknown.
 sample() {
-  local pid="$1" secs="$2" label="$3" want="$4" ok=1
+  local pid="$1" secs="$2" label="$3" want="$4" s0 s1
   visible "$pid" && v0=1 || v0=0
-  read -r c0 _ w0 _ <<<"$(snapshot "$pid")"
+  s0="$("$OUT/procstat" "$pid")"
   sleep "$secs"
-  read -r c1 m1 w1 n1 <<<"$(snapshot "$pid")"
+  s1="$("$OUT/procstat" "$pid")"
   visible "$pid" && v1=1 || v1=0
   [[ $v0 == "$want" && $v1 == "$want" ]] || label="${label}_INVALID"
-  python3 -I -c "
-c = ($c1 - $c0) / 1e9 / $secs * 100
-w = ($w1 - $w0) / $secs
-print(f'$label cpu_pct={c:.2f} wakeups_per_s={w:.1f} footprint_mib={$m1 / 1048576:.0f} procs=$n1')"
+  S0="$s0" S1="$s1" LABEL="$label" SECS="$secs" python3 -I -c '
+import os
+def parse(text):
+    # pid name cpu_ns phys_footprint idle_wakeups interrupt_wakeups
+    rows = (line.split() for line in text.splitlines() if line.strip())
+    return {f[0]: (int(f[-4]), int(f[-3]), int(f[-2]) + int(f[-1])) for f in rows}
+s0, s1, secs, label = parse(os.environ["S0"]), parse(os.environ["S1"]), float(os.environ["SECS"]), os.environ["LABEL"]
+if set(s0) - set(s1) and not label.endswith("_INVALID"):
+    label += "_INVALID"
+cpu = sum(c - s0.get(p, (0, 0, 0))[0] for p, (c, _, _) in s1.items())
+wk = sum(w - s0.get(p, (0, 0, 0))[2] for p, (_, _, w) in s1.items())
+mem = sum(m for _, m, _ in s1.values())
+print(f"{label} cpu_pct={cpu / 1e9 / secs * 100:.2f} wakeups_per_s={wk / secs:.1f} footprint_mib={mem / 1048576:.0f} procs={len(s1)}")'
 }
 
 seek_value() { "$AX" find "$1" "Seek slider" AXSlider 2>/dev/null | sed -nE 's/.*value="([0-9]+)".*/\1/p' | head -1; }
@@ -184,6 +194,7 @@ cmd_compare() {
   local n="$1" secs="$2" rounds="$3"; shift 3
   [[ $# -ge 2 ]] || die "usage: compare <launches> <steady_secs> <rounds> <appA> <appB> [appC...]"
   local apps=("$@") sides=(A B C D E F G H) log i
+  tools
   log="$OUT/compare-$(date +%Y%m%d-%H%M%S).log"
   for i in "${!apps[@]}"; do
     [[ -d "${apps[$i]}" ]] || die "no app at ${apps[$i]}"
@@ -195,8 +206,10 @@ cmd_compare() {
       cmd_launch "${apps[$i]}" 1 | sed -n "s/^launch 1 /${sides[$i]} launch /p" | tee -a "$log"
     done
   done
-  for i in "${!apps[@]}"; do
-    cmd_show "${apps[$i]}" "$n" 2>&1 | grep "^show_ms=" | sed "s/^/${sides[$i]} /" | tee -a "$log"
+  for _ in $(seq 1 "$n"); do
+    for i in "${!apps[@]}"; do
+      cmd_show "${apps[$i]}" 1 2>&1 | grep "^show_ms=" | sed "s/^/${sides[$i]} /" | tee -a "$log"
+    done
   done
   for r in $(seq 1 "$rounds"); do
     for i in "${!apps[@]}"; do
