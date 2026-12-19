@@ -9,6 +9,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_positioner::{Position, WindowExt};
 
 const MAIN_WINDOW_LABEL: &str = "main";
+const MUSIC_HOME: &str = "https://music.youtube.com/";
 const WINDOW_WIDTH: f64 = 400.0;
 const WINDOW_HEIGHT: f64 = 600.0;
 // Use Safari UA — WKWebView IS WebKit so this is legitimate.
@@ -53,11 +54,9 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "reload" => {
                 show_popover(app);
                 if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                    if let Err(error) = window.navigate(
-                        "https://music.youtube.com"
-                            .parse()
-                            .expect("valid music URL"),
-                    ) {
+                    if let Err(error) =
+                        window.navigate(MUSIC_HOME.parse().expect("valid music URL"))
+                    {
                         eprintln!("TuneBar: could not reload music: {error}");
                     }
                 }
@@ -117,6 +116,56 @@ pub fn show_popover(app: &AppHandle) {
         if let Err(error) = window.show().and_then(|_| window.set_focus()) {
             eprintln!("TuneBar: could not show player: {error}");
         }
+    }
+}
+
+fn is_music_page(url: &tauri::Url) -> bool {
+    url.origin().ascii_serialization() == "https://music.youtube.com"
+}
+
+/// Returns to the Music home page from any page, Google sign-in included. On the Music
+/// page it uses the app's own navigation (home-button.js), so playback keeps going.
+pub fn go_home(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    let result = if window.url().is_ok_and(|url| is_music_page(&url)) {
+        window.eval(format!(
+            "window.__TUNEBAR_HOME__ ? window.__TUNEBAR_HOME__() : location.assign({MUSIC_HOME:?})"
+        ))
+    } else {
+        window.navigate(MUSIC_HOME.parse().expect("valid music URL"))
+    };
+    if let Err(error) = result {
+        eprintln!("TuneBar: could not go home: {error}");
+    }
+}
+
+pub fn go_back_or_forward(app: &AppHandle, back: bool) {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+        let _ = window.eval(if back {
+            "history.back()"
+        } else {
+            "history.forward()"
+        });
+    }
+}
+
+/// Links that ask for a new window go to the default browser. Only https, so a page can
+/// never make TuneBar launch a local file or another app's URL scheme.
+fn opens_in_browser(url: &tauri::Url) -> bool {
+    url.scheme() == "https" && url.username().is_empty() && url.password().is_none()
+}
+
+fn open_in_browser(url: &tauri::Url) {
+    match std::process::Command::new("/usr/bin/open")
+        .arg(url.as_str())
+        .spawn()
+    {
+        Ok(mut child) => {
+            std::thread::spawn(move || child.wait());
+        }
+        Err(error) => eprintln!("TuneBar: could not open {url} in the browser: {error}"),
     }
 }
 
@@ -191,6 +240,7 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     let ad_blocker = include_str!("../../src/scripts/ad-blocker.js");
     let media_bridge = include_str!("../../src/scripts/media-bridge.js");
     let error_handler = include_str!("../../src/scripts/error-handler.js");
+    let home_button = include_str!("../../src/scripts/home-button.js");
     let init_script = format!(
         r#"
         // Wait for page to load then inject scripts
@@ -200,6 +250,7 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
                 {ad_blocker}
                 {media_bridge}
                 {error_handler}
+                {home_button}
             }};
             if (document.readyState === "loading") {{
                 document.addEventListener("DOMContentLoaded", initialize, {{ once: true }});
@@ -213,7 +264,7 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     let builder = WebviewWindowBuilder::new(
         app,
         MAIN_WINDOW_LABEL,
-        WebviewUrl::External("https://music.youtube.com".parse().unwrap()),
+        WebviewUrl::External(MUSIC_HOME.parse().unwrap()),
     )
     .title("TuneBar")
     .inner_size(WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -226,7 +277,7 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         let state = window.state::<Mutex<RemoteState>>();
         let Ok(mut state) = state.lock() else { return };
         state.ready = matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
-            && payload.url().origin().ascii_serialization() == "https://music.youtube.com";
+            && is_music_page(payload.url());
         if state.ready {
             for command in state.pending.drain(..) {
                 send_command(&window, &command);
@@ -234,7 +285,12 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         }
     })
     .on_navigation(is_allowed_navigation)
-    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+    .on_new_window(|url, _| {
+        if opens_in_browser(&url) {
+            open_in_browser(&url);
+        }
+        tauri::webview::NewWindowResponse::Deny
+    })
     .initialization_script(&init_script);
 
     match builder.build() {

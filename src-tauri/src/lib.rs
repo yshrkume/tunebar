@@ -66,6 +66,29 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_positioner::init())
+        .menu(|app| {
+            use tauri::menu::{Menu, MenuItem, Submenu};
+            // The menu bar is hidden (Accessory app), but its shortcuts work while the
+            // player is in front. They are the way back from Google sign-in.
+            let menu = Menu::default(app)?;
+            menu.append(&Submenu::with_items(
+                app,
+                "Navigate",
+                true,
+                &[
+                    &MenuItem::with_id(app, "back", "Back", true, Some("CmdOrCtrl+["))?,
+                    &MenuItem::with_id(app, "forward", "Forward", true, Some("CmdOrCtrl+]"))?,
+                    &MenuItem::with_id(app, "home", "Home", true, Some("CmdOrCtrl+Shift+H"))?,
+                ],
+            )?)?;
+            Ok(menu)
+        })
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "back" => tray::go_back_or_forward(app, true),
+            "forward" => tray::go_back_or_forward(app, false),
+            "home" => tray::go_home(app),
+            _ => {}
+        })
         .manage(MediaState::new())
         .manage(std::sync::Mutex::new(tray::RemoteState::default()))
         .invoke_handler(tauri::generate_handler![
