@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit is advisory: it is not a required check.
+language: en-US
+reviews:
+  profile: chill
+  poem: false
+  path_filters:
+    - "!src-tauri/gen/**"
+    - "!src-tauri/icons/**"
+    - "!package-lock.json"
+    - "!src-tauri/Cargo.lock"
+  path_instructions:
+    - path: "src-tauri/src/tray.rs"
+      instructions: >-
+        Native launch and RunEvent::Reopen must create or show the player even before a
+        tray click. Navigation stays limited to https on port 443 for the listed Google and
+        YouTube domains, matched on real domain boundaries; new windows are denied. Remote
+        commands queue (bounded) until the top-level music.youtube.com page has loaded and
+        then run once, in order. Flag any change that weakens these.
+    - path: "src/scripts/**"
+      instructions: >-
+        Vanilla JS injected into YouTube Music's page, not bundled by Vite. It must run only
+        in the top-level https://music.youtube.com document after DOMContentLoaded, and may
+        call only the update_track_info and update_playback_state commands. Selectors depend
+        on YouTube Music's DOM; prefer ARIA labels and say when a selector looks brittle.
+    - path: "src-tauri/capabilities/**"
+      instructions: >-
+        The remote Music page gets only the two media IPC permissions. Flag any core or
+        plugin default, window, shell, opener, filesystem or autostart permission granted
+        to a remote URL.
+    - path: "src-tauri/tauri.conf.json"
+      instructions: >-
+        windows stays [] (the window is built in tray.rs). The CSP covers bundled local
+        content only; it does not replace the capability boundary for the remote page.
+    - path: ".claude/skills/verify-tunebar/**"
+      instructions: >-
+        Verification must never reach the installed /Applications/TuneBar.app: the build
+        keeps its own identifier, stop kills only the PID it started, and no global
+        keystrokes, media keys or off-menu-bar clicks are sent.
+  auto_review:
+    enabled: true
+    drafts: false
+chat:
+  auto_reply: true
