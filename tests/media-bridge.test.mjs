@@ -268,6 +268,9 @@ test('steady playback runs no checks and schedules no timers', async () => {
   for (let second = 1; second <= 60; second++) {
     time.data = `0:${String(second).padStart(2, '0')} / 3:00`;
     for (let tick = 0; tick < 4; tick++) video.fire('timeupdate');
+    // Unrelated page changes, such as a toast, next to an ancestor of the title.
+    p.document.body.append(p.document.createElement('div'));
+    p.document.body.lastChild.remove();
     await settle();
   }
   assert.equal(queries, 0);

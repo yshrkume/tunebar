@@ -141,10 +141,13 @@
 
   // Title and byline share a parent that excludes the elapsed time, which changes every second.
   const trackObserver = new MutationObserver(scheduleCheck);
-  // Watches the whole document only while commands wait for a <video> element.
-  const videoObserver = new MutationObserver(() => {
-    if (getVideo()) scheduleCheck();
+  // Replacing that parent or any ancestor detaches it without a record on it. The ancestors'
+  // own child lists show the replacement and nothing else.
+  const ancestorObserver = new MutationObserver(() => {
+    if (!trackInfo?.isConnected) scheduleCheck();
   });
+  // Watches the whole document only while the title is missing or commands wait for a <video>.
+  const pageObserver = new MutationObserver(scheduleCheck);
 
   // One check per task, however many events and mutations triggered it.
   function scheduleCheck() {
@@ -165,15 +168,19 @@
   function updateWatchers() {
     if (!trackInfo?.isConnected) {
       trackObserver.disconnect();
+      ancestorObserver.disconnect();
       trackInfo = document.querySelector(TITLE_SELECTOR)?.parentElement ?? null;
       if (trackInfo) {
         trackObserver.observe(trackInfo, { childList: true, subtree: true, characterData: true });
+        for (let node = trackInfo.parentNode; node; node = node.parentNode) {
+          ancestorObserver.observe(node, { childList: true });
+        }
       }
     }
-    if (pendingCommands.length) {
-      videoObserver.observe(document.documentElement, { childList: true, subtree: true });
+    if (!trackInfo || pendingCommands.length) {
+      pageObserver.observe(document.documentElement, { childList: true, subtree: true });
     } else {
-      videoObserver.disconnect();
+      pageObserver.disconnect();
     }
     // A video removed while playing pauses without its event reaching document.
     getVideo()?.addEventListener("pause", scheduleCheck);
