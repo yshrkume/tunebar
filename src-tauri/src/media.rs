@@ -1,88 +1,78 @@
-use souvlaki::{MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, PlatformConfig};
-use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use std::ptr::NonNull;
 
-pub struct MediaState {
-    controls: Mutex<Option<MediaControls>>,
-}
+use block2::RcBlock;
+use objc2::runtime::AnyObject;
+use objc2_foundation::{NSDictionary, NSString};
+use objc2_media_player::{
+    MPMediaItemPropertyArtist, MPMediaItemPropertyTitle, MPNowPlayingInfoCenter,
+    MPNowPlayingPlaybackState, MPRemoteCommandCenter, MPRemoteCommandEvent,
+    MPRemoteCommandHandlerStatus,
+};
+use tauri::AppHandle;
 
-impl MediaState {
-    pub fn new() -> Self {
-        Self {
-            controls: Mutex::new(None),
-        }
-    }
-}
+// objc2-media-player marks these methods unsafe because they are unaudited, not because
+// they take raw pointers or require the main thread.
 
 pub fn setup_media_controls(app: &AppHandle) {
-    let config = PlatformConfig {
-        dbus_name: "tunebar",
-        display_name: "TuneBar",
-        hwnd: None,
+    unsafe {
+        let center = MPRemoteCommandCenter::sharedCommandCenter();
+        for (command, name) in [
+            (center.playCommand(), "play"),
+            (center.pauseCommand(), "pause"),
+            (center.togglePlayPauseCommand(), "toggle"),
+            (center.nextTrackCommand(), "next"),
+            (center.previousTrackCommand(), "previous"),
+        ] {
+            let app = app.clone();
+            let handler = RcBlock::new(move |_: NonNull<MPRemoteCommandEvent>| {
+                crate::tray::run_remote_command(&app, name);
+                MPRemoteCommandHandlerStatus::Success
+            });
+            command.setEnabled(true);
+            let _ = command.addTargetWithHandler(&handler);
+        }
+    }
+}
+
+pub fn update_metadata(title: &str, artist: &str) {
+    let title = NSString::from_str(title);
+    let artist = NSString::from_str(artist);
+    unsafe {
+        let info = NSDictionary::<NSString, AnyObject>::from_slices(
+            &[MPMediaItemPropertyTitle, MPMediaItemPropertyArtist],
+            &[&title, &artist],
+        );
+        MPNowPlayingInfoCenter::defaultCenter().setNowPlayingInfo(Some(&info));
+    }
+}
+
+pub fn update_playback(playing: bool) {
+    let state = if playing {
+        MPNowPlayingPlaybackState::Playing
+    } else {
+        MPNowPlayingPlaybackState::Paused
     };
-
-    match MediaControls::new(config) {
-        Ok(mut controls) => {
-            let app_handle = app.clone();
-            if let Err(error) = controls.attach(move |event: MediaControlEvent| {
-                let command = match event {
-                    MediaControlEvent::Play => "play",
-                    MediaControlEvent::Pause => "pause",
-                    MediaControlEvent::Toggle => "toggle",
-                    MediaControlEvent::Next => "next",
-                    MediaControlEvent::Previous => "previous",
-                    MediaControlEvent::Stop => "pause",
-                    _ => return,
-                };
-
-                crate::tray::run_remote_command(&app_handle, command);
-            }) {
-                eprintln!("TuneBar: failed to attach media controls: {error:?}");
-                return;
-            }
-
-            if let Some(state) = app.try_state::<MediaState>() {
-                if let Ok(mut lock) = state.controls.lock() {
-                    *lock = Some(controls);
-                }
-            }
-        }
-        Err(e) => {
-            eprintln!("TuneBar: failed to create media controls: {e:?}");
-        }
-    }
+    unsafe { MPNowPlayingInfoCenter::defaultCenter().setPlaybackState(state) };
 }
 
-pub fn update_metadata(app: &AppHandle, title: &str, artist: &str) {
-    if let Some(state) = app.try_state::<MediaState>() {
-        if let Ok(mut lock) = state.controls.lock() {
-            if let Some(controls) = lock.as_mut() {
-                if let Err(error) = controls.set_metadata(MediaMetadata {
-                    title: Some(title),
-                    artist: Some(artist),
-                    album: None,
-                    ..Default::default()
-                }) {
-                    eprintln!("TuneBar: failed to update media metadata: {error:?}");
-                }
-            }
-        }
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-pub fn update_playback(app: &AppHandle, playing: bool) {
-    if let Some(state) = app.try_state::<MediaState>() {
-        if let Ok(mut lock) = state.controls.lock() {
-            if let Some(controls) = lock.as_mut() {
-                let playback = if playing {
-                    MediaPlayback::Playing { progress: None }
-                } else {
-                    MediaPlayback::Paused { progress: None }
-                };
-                if let Err(error) = controls.set_playback(playback) {
-                    eprintln!("TuneBar: failed to update playback state: {error:?}");
-                }
-            }
-        }
+    #[test]
+    fn track_info_reaches_now_playing() {
+        update_metadata("Song", "Artist");
+
+        let info = unsafe { MPNowPlayingInfoCenter::defaultCenter().nowPlayingInfo() }.unwrap();
+        let read = |key: &NSString| {
+            let value = info
+                .objectForKey(key)
+                .unwrap()
+                .downcast::<NSString>()
+                .unwrap();
+            value.to_string()
+        };
+        assert_eq!(read(unsafe { MPMediaItemPropertyTitle }), "Song");
+        assert_eq!(read(unsafe { MPMediaItemPropertyArtist }), "Artist");
     }
 }

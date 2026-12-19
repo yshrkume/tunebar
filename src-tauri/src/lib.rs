@@ -2,8 +2,6 @@ mod commands;
 mod media;
 mod tray;
 
-use media::MediaState;
-
 #[derive(Clone, Copy)]
 enum RemoteCommand {
     Toggle,
@@ -89,7 +87,6 @@ pub fn run() {
             "home" => tray::go_home(app),
             _ => {}
         })
-        .manage(MediaState::new())
         .manage(std::sync::Mutex::new(tray::RemoteState::default()))
         .invoke_handler(tauri::generate_handler![
             commands::update_track_info,

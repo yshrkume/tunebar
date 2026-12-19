@@ -80,7 +80,7 @@ Quit TuneBar, then install to `/Applications` (the previous bundle is backed up)
 - **WKWebView** - Renders YouTube Music (Safari User-Agent)
 - **Vanilla TypeScript + Vite** - Frontend tooling
 - **Rust** - Backend (tray management, media controls)
-- **souvlaki** - macOS media key integration (MPRemoteCommandCenter)
+- **objc2-media-player** - Now Playing metadata and media keys (MPNowPlayingInfoCenter, MPRemoteCommandCenter)
 - **tauri-plugin-positioner** - Window positioning near tray icon
 - **tauri-plugin-single-instance** - Prevents multiple instances
 - **tauri-plugin-autostart** - Launch at Login support
@@ -114,8 +114,6 @@ Dependencies are locked in `package-lock.json` and `src-tauri/Cargo.lock` (audit
 `npm audit` and `cargo audit` report zero known vulnerabilities with the reviewed locks.
 Cargo audit also reports informational warnings for Linux dependencies (`zbus_names`, `zvariant`,
 `zvariant_derive`); none is present in the `aarch64-apple-darwin` build tree.
-The macOS media integration's transitive `block` 0.1.6 emits a Rust future-compatibility warning;
-current builds pass, but this needs upstream replacement before a future incompatible Rust release.
 Audit results are a dated check of known issues, not a guarantee against unknown vulnerabilities.
 
 ### Checks
