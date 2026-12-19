@@ -33,7 +33,15 @@ tools() {
 }
 
 bin_of() { echo "$1/Contents/MacOS/tunebar"; }
-bench_pid() { pgrep -f "$PROC_PATTERN" || true; }
+# Match on the executable path, not the command line: shells and scripts whose
+# arguments mention the bundle path must never match.
+bench_pid() {
+  local p
+  for p in $(pgrep -x tunebar || true); do
+    [[ "$(ps -p "$p" -o comm= 2>/dev/null)" == *"/$PROC_PATTERN" ]] && echo "$p"
+  done
+  return 0
+}
 
 require_quiet() {
   [[ -z "$(bench_pid)" ]] || die "a TuneBar Bench process is already running ($(bench_pid)); run: tunebar-bench stop"

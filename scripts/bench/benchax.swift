@@ -102,10 +102,24 @@ case "launch":
   let app = AXUIElementCreateApplication(pid)
   AXUIElementSetMessagingTimeout(app, 2)
   var windowMs = -1.0
+  var reshown = 0
+  var lastReshow = 0.0
   let ready = waitUntil(timeout: timeout, interval: 25_000) {
     guard kill(pid, 0) == 0 else { return false }
-    if windowMs < 0, !windows(app).isEmpty { windowMs = ms(since: start) }
-    return windowMs >= 0 && pageReady(app)
+    let shown = !windows(app).isEmpty
+    if windowMs < 0, shown { windowMs = ms(since: start) }
+    // The player hides when focus returns to another app. AX cannot read a hidden
+    // page, so show it again the way a second launch does and keep timing the load.
+    if windowMs >= 0, !shown, ms(since: start) - lastReshow > 1000 {
+      lastReshow = ms(since: start)
+      reshown += 1
+      let again = Process()
+      again.executableURL = URL(fileURLWithPath: binary)
+      again.standardOutput = FileHandle.nullDevice
+      again.standardError = FileHandle.nullDevice
+      try? again.run()
+    }
+    return windowMs >= 0 && shown && pageReady(app)
   }
   let readyMs = ms(since: start)
   var diag = ""
@@ -122,7 +136,7 @@ case "launch":
     }
     diag = " windows=\(windows(app).count) alive=\(kill(pid, 0) == 0) seen=[\(seen.joined(separator: "|"))]"
   }
-  print("pid=\(pid) window_ms=\(String(format: "%.0f", windowMs)) ready_ms=\(ready ? String(format: "%.0f", readyMs) : "timeout")\(diag)")
+  print("pid=\(pid) window_ms=\(String(format: "%.0f", windowMs)) ready_ms=\(ready ? String(format: "%.0f", readyMs) : "timeout") reshown=\(reshown)\(diag)")
   exit(ready ? 0 : 1)
 
 case "hide":
