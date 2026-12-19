@@ -45,7 +45,7 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: cargo test
         working-directory: src-tauri
-        run: cargo test --locked
+        run: cargo test --locked -- --include-ignored
       - name: cargo audit
         working-directory: src-tauri
         run: cargo audit
