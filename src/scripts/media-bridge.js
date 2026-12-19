@@ -70,14 +70,17 @@
     getState() {
       const video = getVideo();
       const titleEl = document.querySelector(TITLE_SELECTOR);
-      const artistEl = document.querySelector(
-        ".byline.ytmusic-player-bar a, .content-info-wrapper .byline a, .subtitle .byline a"
+      // The byline links the artist when signed in, but the narrow player shows plain
+      // text, sometimes followed by " • album • year".
+      const byline = document.querySelector(
+        ".byline.ytmusic-player-bar, .content-info-wrapper .byline, .subtitle .byline"
       );
+      const artistText = byline?.querySelector("a")?.textContent ?? byline?.textContent ?? "";
 
       return {
         playing: video ? !video.paused : false,
         title: titleEl?.textContent?.trim() || "",
-        artist: artistEl?.textContent?.trim() || "",
+        artist: artistText.split("•")[0].trim(),
         duration: video?.duration || 0,
         currentTime: video?.currentTime || 0,
       };

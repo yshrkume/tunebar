@@ -300,3 +300,18 @@ test('steady playback runs no checks and schedules no timers', async () => {
   assert.equal(queries, 0);
   assert.deepEqual(p.timers, []);
 });
+
+test('an artist shown as plain text is reported without the album and year', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  p.document.querySelector('.title').textContent = 'O Holy Night';
+  p.document.querySelector('.byline').textContent = 'Mariah Carey';
+  await settle();
+  p.document.querySelector('.title').textContent = 'Silent Night';
+  p.document.querySelector('.byline').textContent = 'Choir • Carols • 2024';
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'O Holy Night', artist: 'Mariah Carey' },
+    { title: 'Silent Night', artist: 'Choir' },
+  ]);
+});
