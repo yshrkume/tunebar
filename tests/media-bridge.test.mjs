@@ -53,6 +53,20 @@ test('a queued track skip waits for its button', async () => {
   assert.deepEqual(p.log, ['play', 'click:next-button']);
 });
 
+test('a later command is not held behind a skip whose button is missing', async () => {
+  const p = bridgePage(PLAYER);
+  await settle();
+  p.bridge.runCommand('next');
+  p.bridge.runCommand('pause');
+  p.addVideo();
+  await settle();
+  assert.deepEqual(p.log, ['pause']);
+
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  await settle();
+  assert.deepEqual(p.log, ['pause']);
+});
+
 test('a command runs at once when the video exists', async () => {
   const p = bridgePage();
   p.addVideo();
