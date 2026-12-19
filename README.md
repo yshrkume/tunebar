@@ -2,8 +2,17 @@
 
 <h1 align="center">TuneBar</h1>
 
+<p align="center">
+  <a href="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml"><img src="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/platform-macOS-lightgrey?logo=apple" alt="Platform: macOS">
+  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white" alt="Tauri v2"></a>
+</p>
+
 macOS menu bar player for YouTube Music, built with [Tauri v2](https://v2.tauri.app/).
 It is validated on the current macOS only.
+
+<p align="center"><img src=".github/assets/player.png" width="320" height="480" alt="TuneBar player window playing a song"></p>
 
 ## Usage
 
