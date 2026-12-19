@@ -4,7 +4,8 @@
 #   source/AppIcon.icon   Icon Composer document for the app icon
 # Writes TrayTemplate.png (18 px), TrayTemplate@2x.png (36 px), icon.icns (all ten
 # iconset sizes, rendered from AppIcon.icon) and icon.png (512 px), plus
-# .github/assets/icon.png (256 px, shown at 128 px in the README header).
+# .github/assets/icon.png (256 px, shown at 128 px in the README header) and
+# .github/assets/social-preview.png (1280x640, uploaded by hand in the repo settings).
 # Needs Xcode (ictool), sips, iconutil and ImageMagick.
 set -euo pipefail
 
@@ -40,6 +41,14 @@ iconutil -c icns -o "$icons/icon.icns" "$set_dir"
 cp "$set_dir/icon_256x256@2x.png" "$icons/icon.png"
 mkdir -p "$root/.github/assets"
 cp "$set_dir/icon_128x128@2x.png" "$root/.github/assets/icon.png"
+
+render 400 "$work/preview-icon.png"
+magick -size 1280x640 radial-gradient:'#3a1a0e'-'#0d1117' \
+  "$work/preview-icon.png" -gravity west -geometry +90+0 -composite \
+  -font /System/Library/Fonts/SFNS.ttf -gravity northwest \
+  -fill white -pointsize 120 -annotate +520+200 'TuneBar' \
+  -fill '#b9c2cc' -pointsize 38 -annotate +526+360 'macOS menu bar player' -annotate +526+410 'for YouTube Music' \
+  -depth 8 -define png:exclude-chunks=date,time "PNG32:$root/.github/assets/social-preview.png"
 
 iconutil -c iconset -o "$work/check.iconset" "$icons/icon.icns"
 count="$(find "$work/check.iconset" -name '*.png' | wc -l | tr -d ' ')"
