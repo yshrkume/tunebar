@@ -45,6 +45,9 @@ bench_pid() {
 
 require_quiet() {
   [[ -z "$(bench_pid)" ]] || die "a TuneBar Bench process is already running ($(bench_pid)); run: tunebar-bench stop"
+  # Any bench instance from here on was started by this run: stop it however the
+  # run ends, including Ctrl-C while a launch is still waiting for the page.
+  trap cmd_stop EXIT
 }
 
 cmd_stop() {
@@ -64,8 +67,6 @@ set_hidden() { "$OUT/benchax" hide "$1" "$2"; }
 launch_ready() {
   local app="$1"
   local line; line="$("$OUT/benchax" launch "$app" 60)" || { cmd_stop; die "launch did not reach the ready page: $line"; }
-  # This run now owns the instance: stop it however the run ends.
-  trap cmd_stop EXIT
   echo "$line"
 }
 
