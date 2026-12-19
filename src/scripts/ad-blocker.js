@@ -43,8 +43,11 @@
       document.querySelector('[class*="ad-interrupting"]');
 
     if (adPlaying) {
-      // Skip to end of ad
-      if (Number.isFinite(video.duration) && video.duration > 0) {
+      // Retry on every playback tick while the ad lasts: its duration and skip button can appear late.
+      document.addEventListener("timeupdate", skipVideoAds, true);
+
+      // Skip to end of ad. A seek ends with a timeupdate, so seek only when not already there.
+      if (Number.isFinite(video.duration) && video.duration > 0 && !video.seeking && video.currentTime < video.duration) {
         try { video.currentTime = video.duration; } catch { /* Not seekable yet. */ }
       }
 
@@ -56,31 +59,32 @@
       if (skipBtn) {
         skipBtn.click();
       }
+    } else {
+      document.removeEventListener("timeupdate", skipVideoAds, true);
     }
   }
 
-  // Run ad skipper periodically
-  setInterval(skipVideoAds, 500);
+  // An ad starts by adding classes or overlay elements inside the player. Media events reveal
+  // the player element, so a player created or replaced after injection is still watched.
+  const playerObserver = new MutationObserver(skipVideoAds);
+  let player = null;
 
-  // Also observe DOM changes for ad insertion
-  const observer = new MutationObserver(() => {
+  function watch(current) {
+    if (!current || current === player) return;
+    player = current;
+    playerObserver.disconnect();
+    playerObserver.observe(player, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
+  }
+
+  function onMediaEvent(event) {
+    watch(event.target.closest("#movie_player"));
     skipVideoAds();
-  });
-
-  // Start observing once the player is ready
-  function observePlayer() {
-    const player = document.querySelector("#movie_player") || document.body;
-    observer.observe(player, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["class"],
-    });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", observePlayer);
-  } else {
-    observePlayer();
+  // Media events do not bubble, but a capturing listener on document sees every <video>.
+  for (const type of ["loadstart", "durationchange", "playing"]) {
+    document.addEventListener(type, onMediaEvent, true);
   }
+  watch(document.querySelector("#movie_player"));
+  skipVideoAds();
 })();

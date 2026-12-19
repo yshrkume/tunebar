@@ -1,78 +1,302 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import { page, settle, PLAYER, PLAYER_BAR } from './page.mjs';
 
-const script = readFileSync(new URL('../src/scripts/media-bridge.js', import.meta.url), 'utf8');
+const bridgePage = (body = PLAYER_BAR + PLAYER, options) => {
+  const p = page(body, options);
+  return { ...p, bridge: p.run('src/scripts/media-bridge.js') };
+};
 
-function player() {
-  let video = null;
-  const polls = [];
-  const messages = [];
-  const window = {
-    __TAURI_INTERNALS__: { invoke: async (...args) => { messages.push(args); } },
-  };
-  runInNewContext(script, {
-    window,
-    document: {
-      readyState: 'complete', body: {},
-      querySelector: selector => selector === 'video' ? video : selector === 'ytmusic-player-bar' ? {} : null,
-    },
-    MutationObserver: class { observe() {} disconnect() {} },
-    setInterval: callback => polls.push(callback),
-    console,
-  });
-  return {
-    bridge: window.__MUSIC_BRIDGE__, messages,
-    poll: () => polls.forEach(callback => callback()),
-    attach() {
-      video = { paused: true, plays: 0, pauses: 0,
-        play() { this.paused = false; this.plays++; return Promise.resolve(); },
-        pause() { this.paused = true; this.pauses++; },
-        addEventListener() {},
-      };
-      return video;
-    },
-  };
+function setTrack(document, title, artists) {
+  document.querySelector('.title').textContent = title;
+  const byline = document.querySelector('.byline');
+  byline.replaceChildren(...artists.map(name => Object.assign(document.createElement('a'), { textContent: name })));
 }
 
-test('a command received before video creation executes only once', () => {
-  const p = player();
-  p.bridge.runCommand('toggle');
-  const video = p.attach();
-  p.poll();
-  p.poll();
-  assert.equal(video.plays, 1);
-  assert.equal(video.pauses, 0);
+test('a command received before the video exists runs once when the video appears', async () => {
+  const p = bridgePage();
+  await settle();
+  assert.equal(p.bridge.runCommand('toggle'), false);
+  await settle();
+  assert.deepEqual(p.log, []);
+
+  p.addVideo();
+  await settle();
+  p.document.body.append(p.document.createElement('div'));
+  await settle();
+  assert.deepEqual(p.log, ['play']);
 });
 
-test('queued commands preserve order and invalid commands never execute', () => {
-  const p = player();
+test('queued commands run in order and invalid commands never run', async () => {
+  const p = bridgePage();
+  await settle();
   assert.equal(p.bridge.runCommand('arbitrary()'), false);
   p.bridge.runCommand('play');
-  p.bridge.runCommand('pause');
-  const video = p.attach();
-  p.poll();
-  assert.equal(video.plays, 1);
-  assert.equal(video.pauses, 1);
-  assert.equal(video.paused, true);
+  p.bridge.runCommand(' PAUSE ');
+  p.bridge.runCommand('next');
+  p.addVideo();
+  await settle();
+  assert.deepEqual(p.log, ['play', 'pause', 'click:next-button']);
 });
 
-test('metadata and playback notifications are deduplicated', () => {
-  const p = player();
-  p.attach();
-  p.poll();
-  p.poll();
-  assert.equal(p.messages.filter(([name]) => name === 'update_playback_state').length, 1);
+test('a queued track skip waits for its button', async () => {
+  const p = bridgePage(PLAYER);
+  await settle();
   p.bridge.runCommand('play');
-  p.poll();
-  assert.equal(p.messages.filter(([name]) => name === 'update_playback_state').length, 2);
+  p.bridge.runCommand('next');
+  p.addVideo();
+  await settle();
+  assert.deepEqual(p.log, ['play']);
+
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  await settle();
+  assert.deepEqual(p.log, ['play', 'click:next-button']);
 });
 
-test('offline command queue is bounded', () => {
-  const p = player();
+test('a later command is not held behind a skip whose button is missing', async () => {
+  const p = bridgePage(PLAYER);
+  await settle();
+  p.bridge.runCommand('next');
+  p.bridge.runCommand('pause');
+  p.addVideo();
+  await settle();
+  assert.deepEqual(p.log, ['pause']);
+
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  await settle();
+  assert.deepEqual(p.log, ['pause']);
+});
+
+test('a command runs at once when the video exists', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  assert.equal(p.bridge.runCommand('play'), true);
+  assert.deepEqual(p.log, ['play']);
+});
+
+test('the queue of commands waiting for a video is bounded', async () => {
+  const p = bridgePage();
+  await settle();
   for (let i = 0; i < 100; i++) p.bridge.runCommand('play');
-  const video = p.attach();
-  p.poll();
-  assert.equal(video.plays, 32);
+  p.addVideo();
+  await settle();
+  assert.equal(p.log.length, 32);
+});
+
+test('playback changes are reported once per change', async () => {
+  const p = bridgePage();
+  const video = p.addVideo();
+  await settle();
+  assert.deepEqual(p.sent('update_playback_state'), [{ playing: false }]);
+
+  video.play();
+  await settle();
+  video.fire('loadedmetadata');
+  await settle();
+  video.pause();
+  await settle();
+  assert.deepEqual(p.sent('update_playback_state'), [{ playing: false }, { playing: true }, { playing: false }]);
+});
+
+test('a new source that resets a playing video reports it paused', async () => {
+  const p = bridgePage();
+  const video = p.addVideo();
+  video.play();
+  await settle();
+  video.load();
+  await settle();
+  assert.deepEqual(p.sent('update_playback_state').at(-1), { playing: false });
+});
+
+test('a video created after injection is followed', async () => {
+  const p = bridgePage(PLAYER_BAR + PLAYER);
+  await settle();
+  const video = p.addVideo();
+  video.play();
+  await settle();
+  assert.deepEqual(p.sent('update_playback_state'), [{ playing: false }, { playing: true }]);
+});
+
+test('a replaced video is followed', async () => {
+  const p = bridgePage();
+  const first = p.addVideo();
+  first.play();
+  await settle();
+  first.detach();
+  await settle();
+  assert.deepEqual(p.sent('update_playback_state').at(-1), { playing: false });
+
+  const second = p.addVideo();
+  second.play();
+  await settle();
+  assert.deepEqual(p.sent('update_playback_state').at(-1), { playing: true });
+  p.log.length = 0;
+  p.bridge.runCommand('pause');
+  assert.equal(second.paused, true);
+  assert.equal(first.paused, true);
+  assert.deepEqual(p.log, ['pause']);
+});
+
+test('track changes are reported from the title and byline', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  setTrack(p.document, 'Song A', ['Artist A']);
+  await settle();
+  setTrack(p.document, 'Song A', ['Artist B']);
+  await settle();
+  p.document.querySelector('.title').firstChild.data = 'Song C';
+  await settle();
+  setTrack(p.document, 'Song C', ['Artist B']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'Song A', artist: 'Artist A' },
+    { title: 'Song A', artist: 'Artist B' },
+    { title: 'Song C', artist: 'Artist B' },
+  ]);
+});
+
+test('a player bar rendered after injection is followed', async () => {
+  const p = bridgePage(PLAYER);
+  await settle();
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  setTrack(p.document, 'First Song', ['First Artist']);
+  // A new element's first source fires no emptied event.
+  p.addVideo().setDuration(180);
+  await settle();
+  setTrack(p.document, 'Second Song', ['Second Artist']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'First Song', artist: 'First Artist' },
+    { title: 'Second Song', artist: 'Second Artist' },
+  ]);
+});
+
+test('a re-rendered title area is followed', async () => {
+  const p = bridgePage();
+  const video = p.addVideo();
+  setTrack(p.document, 'Song A', ['Artist A']);
+  await settle();
+  const wrapper = p.document.querySelector('.content-info-wrapper');
+  wrapper.replaceWith(wrapper.cloneNode(true));
+  video.load();
+  await settle();
+  setTrack(p.document, 'Song B', ['Artist B']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info').at(-1), { title: 'Song B', artist: 'Artist B' });
+});
+
+test('a title area re-rendered while paused is followed', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  setTrack(p.document, 'Song A', ['Artist A']);
+  await settle();
+  const wrapper = p.document.querySelector('.content-info-wrapper');
+  wrapper.replaceWith(wrapper.cloneNode(true));
+  await settle();
+  setTrack(p.document, 'Song B', ['Artist B']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'Song A', artist: 'Artist A' },
+    { title: 'Song B', artist: 'Artist B' },
+  ]);
+});
+
+test('a player bar re-rendered while paused is followed', async () => {
+  const p = bridgePage();
+  p.addVideo();
+  setTrack(p.document, 'Song A', ['Artist A']);
+  await settle();
+  p.document.querySelector('ytmusic-player-bar').outerHTML = PLAYER_BAR;
+  await settle();
+  setTrack(p.document, 'Song B', ['Artist B']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'Song A', artist: 'Artist A' },
+    { title: 'Song B', artist: 'Artist B' },
+  ]);
+});
+
+test('a player bar rendered after the last media event is followed', async () => {
+  const p = bridgePage(PLAYER);
+  p.addVideo().setDuration(180);
+  await settle();
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  setTrack(p.document, 'First Song', ['First Artist']);
+  await settle();
+  setTrack(p.document, 'Second Song', ['Second Artist']);
+  await settle();
+  assert.deepEqual(p.sent('update_track_info'), [
+    { title: 'First Song', artist: 'First Artist' },
+    { title: 'Second Song', artist: 'Second Artist' },
+  ]);
+});
+
+test('a notification that keeps failing is retried once until one succeeds', async () => {
+  let failing = true;
+  let attempts = 0;
+  const p = bridgePage(undefined, {
+    invoke: async () => {
+      attempts++;
+      if (failing) throw new Error('ipc unavailable');
+    },
+  });
+  await settle();
+  assert.equal(attempts, 1);
+  assert.equal(p.timers.length, 1);
+  p.timers[0].callback();
+  await settle();
+  assert.equal(attempts, 2);
+  assert.equal(p.timers.length, 1);
+
+  failing = false;
+  const video = p.addVideo();
+  video.play();
+  await settle();
+  failing = true;
+  video.pause();
+  await settle();
+  assert.equal(p.timers.length, 2);
+});
+
+test('a failed notification is sent again', async () => {
+  let failures = 1;
+  const sent = [];
+  const p = bridgePage(undefined, {
+    invoke: async (command, args) => {
+      if (failures-- > 0) throw new Error('ipc unavailable');
+      sent.push([command, JSON.parse(JSON.stringify(args))]);
+    },
+  });
+  await settle();
+  assert.deepEqual(sent, []);
+  assert.equal(p.timers.length, 1);
+  p.timers[0].callback();
+  await settle();
+  assert.deepEqual(sent, [['update_playback_state', { playing: false }]]);
+});
+
+test('steady playback runs no checks and schedules no timers', async () => {
+  const p = bridgePage();
+  const video = p.addVideo();
+  video.play();
+  setTrack(p.document, 'Song A', ['Artist A']);
+  await settle();
+  const time = p.document.querySelector('.time-info').firstChild;
+  const querySelector = p.window.Document.prototype.querySelector;
+  let queries = 0;
+  p.window.Document.prototype.querySelector = function (...args) {
+    queries++;
+    return querySelector.apply(this, args);
+  };
+
+  for (let second = 1; second <= 60; second++) {
+    time.data = `0:${String(second).padStart(2, '0')} / 3:00`;
+    for (let tick = 0; tick < 4; tick++) video.fire('timeupdate');
+    // Unrelated page changes, such as a toast, next to an ancestor of the title.
+    p.document.body.append(p.document.createElement('div'));
+    p.document.body.lastChild.remove();
+    await settle();
+  }
+  assert.equal(queries, 0);
+  assert.deepEqual(p.timers, []);
 });

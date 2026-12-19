@@ -7,16 +7,28 @@
     return document.querySelector("video");
   }
 
-  // Utility: simulate click on a button by selector
-  function clickButton(selector) {
-    const btn = document.querySelector(selector);
-    if (btn) {
-      btn.click();
-      return true;
+  // YouTube Music's track skip buttons, in the order to try them.
+  const NEXT_BUTTONS = [
+    ".next-button, .ytmusic-player-bar .next-button, tp-yt-paper-icon-button.next-button",
+    '[aria-label="Next"]',
+    ".ytp-next-button",
+  ];
+  const PREVIOUS_BUTTONS = [
+    ".previous-button, .ytmusic-player-bar .previous-button, tp-yt-paper-icon-button.previous-button",
+    '[aria-label="Previous"]',
+    ".ytp-prev-button",
+  ];
+  const skipButtons = { next: NEXT_BUTTONS, previous: PREVIOUS_BUTTONS, prev: PREVIOUS_BUTTONS };
+
+  function findButton(selectors) {
+    for (const selector of selectors) {
+      const button = document.querySelector(selector);
+      if (button) return button;
     }
-    return false;
+    return null;
   }
 
+  const TITLE_SELECTOR = ".title.ytmusic-player-bar, .content-info-wrapper .title";
   const pendingCommands = [];
   const validCommands = new Set(["toggle", "play", "pause", "next", "previous", "prev"]);
 
@@ -48,24 +60,16 @@
     },
 
     next() {
-      // Use YouTube Music's next button
-      clickButton(".next-button, .ytmusic-player-bar .next-button, tp-yt-paper-icon-button.next-button") ||
-        clickButton('[aria-label="Next"]') ||
-        clickButton(".ytp-next-button");
+      findButton(NEXT_BUTTONS)?.click();
     },
 
     previous() {
-      // Use YouTube Music's previous button
-      clickButton(".previous-button, .ytmusic-player-bar .previous-button, tp-yt-paper-icon-button.previous-button") ||
-        clickButton('[aria-label="Previous"]') ||
-        clickButton(".ytp-prev-button");
+      findButton(PREVIOUS_BUTTONS)?.click();
     },
 
     getState() {
       const video = getVideo();
-      const titleEl = document.querySelector(
-        ".title.ytmusic-player-bar, .content-info-wrapper .title"
-      );
+      const titleEl = document.querySelector(TITLE_SELECTOR);
       const artistEl = document.querySelector(
         ".byline.ytmusic-player-bar a, .content-info-wrapper .byline a, .subtitle .byline a"
       );
@@ -99,6 +103,7 @@
       if (!validCommands.has(normalized)) return false;
       if (!getVideo()) {
         if (pendingCommands.length < 32) pendingCommands.push(normalized);
+        scheduleCheck();
         return false;
       }
       switch (normalized) {
@@ -125,19 +130,90 @@
     },
   };
 
-  function flushPendingRemoteCommand() {
-    if (!getVideo()) return;
-    const commands = pendingCommands.splice(0);
-    for (const command of commands) window.__MUSIC_BRIDGE__.runCommand(command);
+  // A queued command runs once it can act: every command needs the video, and a track skip
+  // also needs its button, which the player bar can render later.
+  function canRun(command) {
+    if (!getVideo()) return false;
+    const buttons = skipButtons[command];
+    return !buttons || Boolean(findButton(buttons));
   }
 
-  // Track change detection via MutationObserver
+  // Only the last queued command may wait for its button. A newer command supersedes a skip
+  // that cannot run yet, so the skip is dropped rather than holding the queue or firing late.
+  function flushPendingRemoteCommand() {
+    while (pendingCommands.length && getVideo()) {
+      if (canRun(pendingCommands[0])) {
+        window.__MUSIC_BRIDGE__.runCommand(pendingCommands.shift());
+      } else if (pendingCommands.length > 1) {
+        pendingCommands.shift();
+      } else {
+        break;
+      }
+    }
+  }
+
+  // Track and playback change detection
   let lastTitle = "";
   let lastArtist = "";
   let lastPlaying = null;
+  let checkQueued = false;
+  let retried = false;
+  let trackInfo = null;
+
+  // Title and byline share a parent that excludes the elapsed time, which changes every second.
+  const trackObserver = new MutationObserver(scheduleCheck);
+  // Replacing that parent or any ancestor detaches it without a record on it. The ancestors'
+  // own child lists show the replacement and nothing else.
+  const ancestorObserver = new MutationObserver(() => {
+    if (!trackInfo.isConnected) scheduleCheck();
+  });
+  // Watches the whole document only while the title is missing or a queued command cannot run.
+  const pageObserver = new MutationObserver(scheduleCheck);
+
+  // One check per task, however many events and mutations triggered it.
+  function scheduleCheck() {
+    if (checkQueued) return;
+    checkQueued = true;
+    queueMicrotask(checkTrackChange);
+  }
+
+  // A failed notification is sent again by the next check. One check runs 2 s after a failure,
+  // even if nothing else changes, and only once until a notification succeeds.
+  function sent() {
+    retried = false;
+  }
+
+  function failed() {
+    if (retried) return;
+    retried = true;
+    setTimeout(scheduleCheck, 2000);
+  }
+
+  function updateWatchers() {
+    if (!trackInfo?.isConnected) {
+      trackObserver.disconnect();
+      ancestorObserver.disconnect();
+      trackInfo = document.querySelector(TITLE_SELECTOR)?.parentElement ?? null;
+      if (trackInfo) {
+        trackObserver.observe(trackInfo, { childList: true, subtree: true, characterData: true });
+        for (let node = trackInfo.parentNode; node; node = node.parentNode) {
+          ancestorObserver.observe(node, { childList: true });
+        }
+      }
+    }
+    if (!trackInfo || pendingCommands.length) {
+      pageObserver.observe(document.documentElement, { childList: true, subtree: true });
+    } else {
+      pageObserver.disconnect();
+    }
+    // A video removed while playing pauses without its event reaching document.
+    getVideo()?.addEventListener("pause", scheduleCheck);
+  }
 
   function checkTrackChange() {
+    checkQueued = false;
     flushPendingRemoteCommand();
+    updateWatchers();
     const state = window.__MUSIC_BRIDGE__.getState();
 
     // Notify Rust on track change
@@ -149,7 +225,7 @@
         window.__TAURI_INTERNALS__.invoke("update_track_info", {
           title: state.title,
           artist: state.artist,
-        }).catch(() => { lastTitle = ""; lastArtist = ""; });
+        }).then(sent, () => { lastTitle = ""; lastArtist = ""; failed(); });
       }
     }
 
@@ -160,65 +236,17 @@
       if (window.__TAURI_INTERNALS__) {
         window.__TAURI_INTERNALS__.invoke("update_playback_state", {
           playing: state.playing,
-        }).catch(() => { lastPlaying = null; });
+        }).then(sent, () => { lastPlaying = null; failed(); });
       }
     }
   }
 
-  // Observe player bar for track changes
-  function startObserving() {
-    flushPendingRemoteCommand();
-    const playerBar =
-      document.querySelector("ytmusic-player-bar") || document.body;
-
-    const observer = new MutationObserver(() => {
-      checkTrackChange();
-    });
-
-    observer.observe(playerBar, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-
-    // Also listen to video events
-    const video = getVideo();
-    if (video) {
-      video.addEventListener("play", checkTrackChange);
-      video.addEventListener("pause", checkTrackChange);
-      video.addEventListener("loadedmetadata", checkTrackChange);
-    }
-
-    // Poll periodically as a fallback
-    setInterval(checkTrackChange, 2000);
+  // Media events do not bubble, but a capturing listener on document sees every <video>,
+  // including one created or replaced after injection.
+  for (const type of ["play", "pause", "emptied", "loadedmetadata"]) {
+    document.addEventListener(type, scheduleCheck, true);
   }
-
-  // Wait for the player bar to be ready
-  function waitForPlayer() {
-    const playerBar = document.querySelector("ytmusic-player-bar");
-    if (playerBar) {
-      startObserving();
-      return;
-    }
-
-    const bodyObserver = new MutationObserver(() => {
-      if (document.querySelector("ytmusic-player-bar")) {
-        bodyObserver.disconnect();
-        startObserving();
-      }
-    });
-
-    bodyObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", waitForPlayer);
-  } else {
-    waitForPlayer();
-  }
+  scheduleCheck();
 
   console.log("TuneBar: Media bridge initialized");
 })();
