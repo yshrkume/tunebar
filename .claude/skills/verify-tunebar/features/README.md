@@ -45,4 +45,5 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Remote commands](./remote-commands.md) covers `--remote toggle|play|pause|next|previous` against a playing and an idle player.
 - [In-player playback](./in-player-playback.md) covers starting a playlist from the page and the player's own Pause/Play/Next/Previous controls.
 - [Tray menu](./tray-menu.md) covers the tray left-click toggle and every right-click menu item.
-- [Sign-in and navigation](./sign-in-navigation.md) covers Google sign-in staying inside the player and blocked external navigation.
+- [Sign-in and navigation](./sign-in-navigation.md) covers Google sign-in staying inside the player blocked off-site navigation, and new-window links opening in the browser.
+- [Way back home](./navigation-home.md) covers the `⌂ Home` button on the player page, `⇧⌘H` / `⌘[` / `⌘]`, and the browser hand-off for new-window links.

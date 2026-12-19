@@ -22,7 +22,10 @@ Popover Window (WebviewWindow)
   ├─ Loads https://music.youtube.com with Safari User-Agent
   ├─ Injected scripts via include_str! in tray.rs:
   │   ├─ ad-blocker.js  — CSS ad hiding + JS video ad skipping
-  │   └─ media-bridge.js — window.__MUSIC_BRIDGE__ API + track change detection
+  │   ├─ media-bridge.js — window.__MUSIC_BRIDGE__ API + track change detection
+  │   └─ home-button.js — "⌂ Home" over the player page, which hides YTM's header at 400px
+  ├─ ⌘[ / ⌘] / ⇧⌘H (hidden app menu) go back, forward and home from any page
+  ├─ Links that ask for a new window open in the default browser (https only)
   ├─ Hides on focus loss (popover behavior)
   └─ No window decorations, always on top
 
