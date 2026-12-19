@@ -75,12 +75,13 @@
       const byline = document.querySelector(
         ".byline.ytmusic-player-bar, .content-info-wrapper .byline, .subtitle .byline"
       );
-      const artistText = byline?.querySelector("a")?.textContent ?? byline?.textContent ?? "";
+      const artistLink = byline?.querySelector("a");
+      const artist = artistLink ? artistLink.textContent : byline?.textContent.split("•")[0] ?? "";
 
       return {
         playing: video ? !video.paused : false,
         title: titleEl?.textContent?.trim() || "",
-        artist: artistText.split("•")[0].trim(),
+        artist: artist.trim(),
         duration: video?.duration || 0,
         currentTime: video?.currentTime || 0,
       };
