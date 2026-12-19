@@ -44,7 +44,7 @@ Supported commands:
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) 22.23.4 (pinned in `.node-version`; patched 24.22.1+ and 26.12.1+ lines are also accepted)
-- [Rust](https://www.rust-lang.org/tools/install)
+- [Rust](https://www.rust-lang.org/tools/install) 1.92+ (required by Tauri 2.13)
 - Xcode Command Line Tools (`xcode-select --install`)
 
 ### Setup
@@ -105,7 +105,7 @@ navigation is allowed for authentication and playback; other schemes, unsolicite
 navigation and new windows are blocked. The configured CSP protects bundled local content;
 it does not replace the remote website's CSP or the native IPC capability boundary.
 
-Dependencies are locked in `package-lock.json` and `src-tauri/Cargo.lock`:
+Dependencies are locked in `package-lock.json` and `src-tauri/Cargo.lock` (audited 2026-12-19):
 
 - Tauri 2.13.1 includes the fix for [GHSA-w28w-mhc8-qvjv](https://github.com/tauri-apps/tauri/security/advisories/GHSA-w28w-mhc8-qvjv) (channel response access control; fixed in 2.11.6).
 - It also includes [GHSA-7gmj-67g7-phm9](https://github.com/tauri-apps/tauri/security/advisories/GHSA-7gmj-67g7-phm9) (Windows/Android origin confusion; fixed in 2.11.1). The platform-specific exploit is not a macOS issue.
