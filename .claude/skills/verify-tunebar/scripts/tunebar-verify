@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# Drive an isolated "TuneBar Verify" build of this checkout. See ../SKILL.md.
+#
+# The verify build differs from the shipped app only in productName/identifier
+# (scripts/verify.conf.json), so it gets its own single-instance socket, WebKit
+# data store and LaunchAgent name, and never talks to an installed TuneBar.
+set -euo pipefail
+
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO="$(cd "$SKILL_DIR/../../.." && pwd)"
+CONF="$SKILL_DIR/scripts/verify.conf.json"
+IDENT="com.yshrkume.tunebar.verify"
+APP="$REPO/src-tauri/target/debug/bundle/macos/TuneBar Verify.app"
+BIN="$APP/Contents/MacOS/tunebar"
+SOCK="/tmp/${IDENT//./_}_si.sock"
+AX_SRC="$SKILL_DIR/scripts/ax.swift"
+AX="$REPO/src-tauri/target/verify-tunebar/ax"
+STATE="${TMPDIR:-/tmp}/tunebar-verify"
+EVIDENCE_ROOT="$REPO/.verify-artifacts/tunebar"
+DATA_PATHS=(
+  "$HOME/Library/WebKit/$IDENT"
+  "$HOME/Library/Caches/$IDENT"
+  "$HOME/Library/HTTPStorages/$IDENT.binarycookies"
+  "$HOME/Library/Preferences/$IDENT.plist"
+)
+
+die() { echo "tunebar-verify: $*" >&2; exit 1; }
+
+ensure_ax() {
+  if [[ ! -x "$AX" || "$AX_SRC" -nt "$AX" ]]; then
+    mkdir -p "$(dirname "$AX")"
+    swiftc -O -o "$AX" "$AX_SRC" 2>&1 | grep -v 'warning:' >&2 || true
+    [[ -x "$AX" ]] || die "could not compile $AX_SRC"
+  fi
+}
+
+# PID of the verify instance this tool started, or empty. A PID only counts if
+# it is alive and its executable is this checkout's verify binary.
+our_pid() {
+  [[ -f "$STATE/pid" ]] || return 0
+  local pid; pid="$(cat "$STATE/pid")"
+  if [[ "$(ps -p "$pid" -o command= 2>/dev/null)" == "$BIN"* ]]; then echo "$pid"; fi
+}
+
+require_pid() {
+  local pid; pid="$(our_pid)"
+  [[ -n "$pid" ]] || die "no verify instance started by this tool is running (run: tunebar-verify launch)"
+  echo "$pid"
+}
+
+run_id() {
+  if [[ -f "$STATE/run_id" ]]; then cat "$STATE/run_id"; else echo "${RUN_ID:-$(date +%Y%m%d-%H%M%S)}"; fi
+}
+
+state_summary() {
+  local pid="$1"
+  if [[ -z "$("$AX" windows "$pid" 2>/dev/null)" ]]; then
+    echo "WINDOW HIDDEN: AX cannot read the page; run 'tunebar-verify show' first"
+    return 0
+  fi
+  "$AX" dump "$pid" 40 2>/dev/null | grep -E 'AXWebArea|AXHeading title|Seek slider|AXButton title="(Play|Pause)"' \
+    | head -6 | sed -E 's/^ +//'
+}
+
+cmd_build() {
+  cd "$REPO"
+  [[ -d node_modules ]] || npm ci
+  npm run tauri build -- --debug --bundles app --config "$CONF"
+  [[ -x "$BIN" ]] || die "build finished but $BIN is missing"
+  ensure_ax
+  echo "built: $APP"
+}
+
+cmd_launch() {
+  local background=0 fresh=0
+  for arg in "$@"; do
+    case "$arg" in
+      --background) background=1 ;;
+      --fresh) fresh=1 ;;
+      *) die "launch: unknown option $arg" ;;
+    esac
+  done
+  [[ -x "$BIN" ]] || die "missing $BIN (run: tunebar-verify build)"
+  ensure_ax
+  [[ -z "$(our_pid)" ]] || die "a verify instance is already running (pid $(our_pid)); run: tunebar-verify stop"
+  if pgrep -f "TuneBar Verify.app/Contents/MacOS/tunebar" >/dev/null; then
+    die "another TuneBar Verify process exists that this tool did not start: $(pgrep -fl 'TuneBar Verify.app/Contents/MacOS/tunebar' | head -3). Refusing to double-drive it."
+  fi
+  [[ $fresh -eq 1 ]] && cmd_reset_data
+  mkdir -p "$STATE"
+  local id; id="${RUN_ID:-$(date +%Y%m%d-%H%M%S)}"
+  echo "$id" > "$STATE/run_id"
+  mkdir -p "$EVIDENCE_ROOT/$id"
+  local args=(); [[ $background -eq 1 ]] && args=(--background)
+  "$BIN" "${args[@]}" > "$STATE/app.log" 2>&1 &
+  echo $! > "$STATE/pid"
+  local pid; pid="$(cat "$STATE/pid")"
+  echo "started pid $pid (run $id, log $STATE/app.log)"
+  for _ in $(seq 1 120); do
+    sleep 0.5
+    [[ -n "$(our_pid)" ]] || die "process exited during startup; see $STATE/app.log"
+    if [[ $background -eq 1 ]]; then
+      [[ -S "$SOCK" ]] && { echo "READY (background, no window)"; return 0; }
+    elif "$AX" find "$pid" "YouTube Music" AXWebArea >/dev/null 2>&1 \
+      && { "$AX" find "$pid" "Home" AXLink >/dev/null 2>&1 || "$AX" find "$pid" "Sign in" AXLink >/dev/null 2>&1; }; then
+      echo "READY (player window shows YouTube Music)"; return 0
+    fi
+  done
+  die "not ready after 60s; run: tunebar-verify doctor"
+}
+
+cmd_doctor() {
+  ensure_ax
+  local ok=1
+  echo "repo:          $REPO"
+  echo "permissions:   $("$AX" permissions)"
+  if [[ -x "$BIN" ]]; then
+    local plist_id; plist_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
+    echo "bundle:        $APP ($plist_id)"
+    [[ "$plist_id" == "$IDENT" ]] || { echo "  FAIL bundle identifier is not $IDENT"; ok=0; }
+    local newer
+    newer="$(find "$REPO/src-tauri/src" "$REPO/src/scripts" "$REPO/src-tauri/tauri.conf.json" "$REPO/src-tauri/capabilities" -newer "$BIN" -type f 2>/dev/null | head -3)"
+    [[ -z "$newer" ]] || { echo "  STALE sources newer than the build (run: tunebar-verify build):"; echo "$newer" | sed 's/^/    /'; ok=0; }
+  else
+    echo "bundle:        MISSING (run: tunebar-verify build)"; ok=0
+  fi
+  local pid; pid="$(our_pid)"
+  if [[ -n "$pid" ]]; then
+    echo "instance:      pid $pid, run $(run_id), evidence $EVIDENCE_ROOT/$(run_id)"
+    if [[ -S "$SOCK" ]]; then echo "socket:        $SOCK"; else echo "  FAIL single-instance socket $SOCK missing"; ok=0; fi
+    echo "windows:       $("$AX" windows "$pid" | tr '\n' ' ')"
+    echo "tray:          $("$AX" tray-frame "$pid" 2>&1)"
+    echo "page:"; state_summary "$pid" | sed 's/^/  /'
+  else
+    echo "instance:      none started by this tool"
+  fi
+  local others; others="$(pgrep -fl 'TuneBar.app/Contents/MacOS/tunebar' || true)"
+  [[ -z "$others" ]] || echo "untouched:     installed TuneBar is running ($others); never drive or kill it"
+  [[ $ok -eq 1 ]] && echo "DOCTOR OK" || { echo "DOCTOR FAIL"; return 1; }
+}
+
+cmd_show() { require_pid >/dev/null; "$BIN"; }           # second launch -> show_popover, no focus steal
+cmd_reopen() { require_pid >/dev/null; open "$APP"; }     # Finder-style RunEvent::Reopen, activates the app
+cmd_remote() { require_pid >/dev/null; [[ $# -eq 1 ]] || die "usage: remote <toggle|play|pause|next|previous>"; "$BIN" --remote "$1"; }
+cmd_ax() { ensure_ax; local pid; pid="$(require_pid)"; local sub="$1"; shift; "$AX" "$sub" "$pid" "$@"; }
+cmd_state() { ensure_ax; local pid; pid="$(require_pid)"; state_summary "$pid"; }
+
+cmd_evidence() {
+  [[ $# -ge 1 ]] || die "usage: evidence <name> [note...]"
+  ensure_ax
+  local pid name dir; pid="$(require_pid)"; name="$1"; shift
+  dir="$EVIDENCE_ROOT/$(run_id)"; mkdir -p "$dir"
+  local out="$dir/$name.txt"
+  {
+    echo "# $name"
+    echo "time:    $(date -u +%FT%TZ)"
+    echo "commit:  $(git -C "$REPO" rev-parse --short HEAD)$(git -C "$REPO" diff --quiet || echo '+dirty')"
+    echo "pid:     $pid"
+    [[ $# -gt 0 ]] && echo "note:    $*"
+    echo "windows: $("$AX" windows "$pid" | tr '\n' ' ')"
+    echo "## state"; state_summary "$pid"
+    echo "## ax tree"; "$AX" dump "$pid" 60
+  } > "$out"
+  echo "$out"
+  if "$AX" permissions | grep -q 'screen_recording=true'; then
+    local frame; frame="$("$AX" windows "$pid" | head -1 | sed -nE 's/.*frame=([0-9-]+),([0-9-]+) ([0-9]+)x([0-9]+).*/\1,\2,\3,\4/p')"
+    [[ -n "$frame" ]] && screencapture -x -R "$frame" "$dir/$name.png" && echo "$dir/$name.png"
+  fi
+}
+
+cmd_stop() {
+  local pid; pid="$(our_pid)"
+  if [[ -n "$pid" ]]; then
+    kill -TERM "$pid"
+    for _ in $(seq 1 20); do ps -p "$pid" >/dev/null || break; sleep 0.25; done
+    ps -p "$pid" >/dev/null && kill -KILL "$pid"
+    echo "stopped pid $pid"
+  else
+    echo "no verify instance started by this tool is running"
+  fi
+  # SIGTERM skips the plugin's exit hook, so the socket can be left behind.
+  if [[ -S "$SOCK" ]] && ! pgrep -f 'TuneBar Verify.app/Contents/MacOS/tunebar' >/dev/null; then rm -f "$SOCK"; fi
+  local id=""; [[ -f "$STATE/run_id" ]] && id="$(cat "$STATE/run_id")"
+  rm -rf "$STATE"
+  [[ -n "$id" && -d "$EVIDENCE_ROOT/$id" ]] && echo "evidence kept: $EVIDENCE_ROOT/$id"
+  return 0
+}
+
+cmd_reset_data() {
+  [[ -z "$(our_pid)" ]] || die "stop the verify instance before resetting its data"
+  for p in "${DATA_PATHS[@]}"; do
+    [[ "$p" == *"$IDENT"* ]] || die "refusing to delete $p"
+    [[ -e "$p" ]] && rm -rf "$p" && echo "removed $p"
+  done
+  return 0
+}
+
+usage() {
+  sed -n '2,7p' "${BASH_SOURCE[0]}"
+  cat <<EOF
+Commands:
+  build                     npm ci (if needed) + debug "TuneBar Verify.app" + AX helper
+  launch [--background] [--fresh]
+                            start the verify app and wait until usable (--fresh wipes its WebKit data first)
+  doctor                    read-only health check of build, instance, permissions, tray, page
+  show                      second launch without args: show the player without stealing focus
+  reopen                    'open' the bundle: RunEvent::Reopen (activates the app)
+  remote <cmd>              send --remote toggle|play|pause|next|previous to the verify instance
+  state                     page title, player heading, seek value, Play/Pause button
+  ax <sub> [args]           raw AX helper on the verify pid: windows | dump [depth] | find <name> [role]
+                            | press <name> [role] | tray-frame | tray-press | tray-menu | tray-menu-press <title>
+  evidence <name> [note]    write AX proof (+ PNG if Screen Recording is granted) to $EVIDENCE_ROOT/<run>/
+  stop                      stop only the instance this tool started; keeps evidence
+  reset-data                delete the verify build's WebKit/cookie data (never the installed app's)
+EOF
+}
+
+sub="${1:-help}"; shift || true
+case "$sub" in
+  build) cmd_build "$@" ;;
+  launch) cmd_launch "$@" ;;
+  doctor) cmd_doctor ;;
+  show) cmd_show ;;
+  reopen) cmd_reopen ;;
+  remote) cmd_remote "$@" ;;
+  state) cmd_state ;;
+  ax) [[ $# -ge 1 ]] || die "usage: ax <sub> [args]"; cmd_ax "$@" ;;
+  evidence) cmd_evidence "$@" ;;
+  stop) cmd_stop ;;
+  reset-data) cmd_reset_data ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 2 ;;
+esac
