@@ -39,7 +39,7 @@ test('an ad already showing when its media loads is skipped', async () => {
   assert.deepEqual(seeks(p), ['seek:20']);
 });
 
-test('a skip button that appears during the ad is clicked', async () => {
+test('a skip button that appears during the ad is clicked until the ad ends', async () => {
   const p = adPage();
   const video = p.addVideo(undefined, { duration: Infinity });
   showAd(p);
@@ -47,16 +47,19 @@ test('a skip button that appears during the ad is clicked', async () => {
   await settle();
   assert.deepEqual(p.log, []);
 
+  const click = 'click:ytp-ad-skip-button-modern';
   p.document.querySelector('#movie_player').insertAdjacentHTML('beforeend', '<button class="ytp-ad-skip-button-modern"></button>');
+  await settle();
+  assert.deepEqual(p.log, [click]);
   video.fire('timeupdate');
   await settle();
-  assert.deepEqual(p.log, ['click:ytp-ad-skip-button-modern']);
+  assert.deepEqual(p.log, [click, click]);
 
   showAd(p, false);
   await settle();
   video.fire('timeupdate');
   await settle();
-  assert.deepEqual(p.log, ['click:ytp-ad-skip-button-modern']);
+  assert.deepEqual(p.log, [click, click]);
 });
 
 test('ad skipping never seeks to infinity or changes playback rate', async () => {

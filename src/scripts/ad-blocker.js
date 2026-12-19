@@ -64,18 +64,20 @@
     }
   }
 
-  // An ad starts by adding classes to the player element. Media events reveal which element
-  // that is, so a player created or replaced after injection is still watched.
+  // An ad starts by adding classes or overlay elements inside the player. Media events reveal
+  // which element that is, so a player created or replaced after injection is still watched.
   const playerObserver = new MutationObserver(skipVideoAds);
   let player = null;
 
+  function watch(current) {
+    if (!current || current === player) return;
+    player = current;
+    playerObserver.disconnect();
+    playerObserver.observe(player, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
+  }
+
   function onMediaEvent(event) {
-    const current = event.target.closest("#movie_player");
-    if (current && current !== player) {
-      player = current;
-      playerObserver.disconnect();
-      playerObserver.observe(player, { attributes: true, attributeFilter: ["class"] });
-    }
+    watch(event.target.closest("#movie_player"));
     skipVideoAds();
   }
 
@@ -83,5 +85,6 @@
   for (const type of ["loadstart", "durationchange", "playing"]) {
     document.addEventListener(type, onMediaEvent, true);
   }
+  watch(document.querySelector("#movie_player"));
   skipVideoAds();
 })();
