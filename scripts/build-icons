@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Regenerate src-tauri/icons from its two sources:
+# Regenerate src-tauri/icons and the README icon from two sources:
 #   source/glyph.svg      18x18 menu bar glyph, black + alpha (drawn as a template)
 #   source/AppIcon.icon   Icon Composer document for the app icon
 # Writes TrayTemplate.png (18 px), TrayTemplate@2x.png (36 px), icon.icns (all ten
-# iconset sizes, rendered from AppIcon.icon) and icon.png (512 px).
+# iconset sizes, rendered from AppIcon.icon) and icon.png (512 px), plus
+# .github/assets/icon.png (256 px, shown at 128 px in the README header).
 # Needs Xcode (ictool), sips, iconutil and ImageMagick.
 set -euo pipefail
 
-icons="$(cd "$(dirname "$0")/../src-tauri/icons" && pwd)"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+icons="$root/src-tauri/icons"
 src="$icons/source"
 ictool="${ICTOOL:-/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool}"
 [[ -x "$ictool" ]] || { echo "build-icons: ictool not found at $ictool (install Xcode)" >&2; exit 1; }
@@ -21,10 +23,11 @@ sips -z 18 18 -s format png "$src/glyph.svg" --out "$icons/TrayTemplate.png" >/d
 sips -z 36 36 -s format png "$src/glyph.svg" --out "$icons/TrayTemplate@2x.png" >/dev/null
 
 # Tauri embeds the app icon as raw 8-bit RGBA, and ictool writes 16-bit PNGs.
+# Dropping the timestamp chunks keeps a rerun from rewriting unchanged files.
 render() { # <px> <file>
   "$ictool" "$src/AppIcon.icon" --export-image --output-file "$work/raw.png" \
     --platform macOS --rendition Default --width "$1" --height "$1" --scale 1 >/dev/null
-  magick "$work/raw.png" -depth 8 "PNG32:$2"
+  magick "$work/raw.png" -depth 8 -define png:exclude-chunks=date,time "PNG32:$2"
 }
 
 set_dir="$work/icon.iconset"
@@ -35,6 +38,8 @@ for pt in 16 32 128 256 512; do
 done
 iconutil -c icns -o "$icons/icon.icns" "$set_dir"
 cp "$set_dir/icon_256x256@2x.png" "$icons/icon.png"
+mkdir -p "$root/.github/assets"
+cp "$set_dir/icon_128x128@2x.png" "$root/.github/assets/icon.png"
 
 iconutil -c iconset -o "$work/check.iconset" "$icons/icon.icns"
 count="$(find "$work/check.iconset" -name '*.png' | wc -l | tr -d ' ')"
