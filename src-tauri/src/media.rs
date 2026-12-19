@@ -10,10 +10,11 @@ use objc2_media_player::{
 };
 use tauri::AppHandle;
 
-// objc2-media-player marks these methods unsafe because they are unaudited, not because
-// they take raw pointers or require the main thread.
-
 pub fn setup_media_controls(app: &AppHandle) {
+    // SAFETY: objc2-media-player marks these bindings unsafe because they are unaudited.
+    // The command center is a process-wide singleton. Each handler block owns an AppHandle
+    // (Send + Sync) and a &'static str, and run_remote_command locks its own state, so the
+    // queue MediaPlayer calls it on does not matter. MediaPlayer retains the block.
     unsafe {
         let center = MPRemoteCommandCenter::sharedCommandCenter();
         for (command, name) in [
@@ -37,6 +38,8 @@ pub fn setup_media_controls(app: &AppHandle) {
 pub fn update_metadata(title: &str, artist: &str) {
     let title = NSString::from_str(title);
     let artist = NSString::from_str(artist);
+    // SAFETY: the keys are MediaPlayer's own NSString constants and the values are NSStrings,
+    // the types nowPlayingInfo documents for title and artist. The center copies the dictionary.
     unsafe {
         let info = NSDictionary::<NSString, AnyObject>::from_slices(
             &[MPMediaItemPropertyTitle, MPMediaItemPropertyArtist],
@@ -52,6 +55,7 @@ pub fn update_playback(playing: bool) {
     } else {
         MPNowPlayingPlaybackState::Paused
     };
+    // SAFETY: an enum value on the process-wide info center.
     unsafe { MPNowPlayingInfoCenter::defaultCenter().setPlaybackState(state) };
 }
 
@@ -59,7 +63,9 @@ pub fn update_playback(playing: bool) {
 mod tests {
     use super::*;
 
+    // Publishes to this Mac's Now Playing center, which a live player may own. CI runs it.
     #[test]
+    #[ignore = "writes to the system Now Playing center; run with --include-ignored"]
     fn track_info_reaches_now_playing() {
         update_metadata("Song", "Artist");
 
