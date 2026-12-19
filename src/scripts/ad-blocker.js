@@ -46,8 +46,8 @@
       // Retry on every playback tick while the ad lasts: its duration and skip button can appear late.
       document.addEventListener("timeupdate", skipVideoAds, true);
 
-      // Skip to end of ad
-      if (Number.isFinite(video.duration) && video.duration > 0) {
+      // Skip to end of ad. A seek ends with a timeupdate, so seek only when not already there.
+      if (Number.isFinite(video.duration) && video.duration > 0 && !video.seeking && video.currentTime < video.duration) {
         try { video.currentTime = video.duration; } catch { /* Not seekable yet. */ }
       }
 
