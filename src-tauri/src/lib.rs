@@ -46,6 +46,24 @@ fn parse_remote_command(args: &[String]) -> Option<RemoteCommand> {
     None
 }
 
+enum Startup {
+    Remote(RemoteCommand),
+    Hidden,
+    ShowPlayer,
+}
+
+/// A native launch shows the player before any tray click. Only a login-item launch
+/// (`--background`) stays hidden, and `--remote` only sends its command.
+fn startup(args: &[String]) -> Startup {
+    if let Some(command) = parse_remote_command(args) {
+        Startup::Remote(command)
+    } else if args.iter().any(|arg| arg == "--background") {
+        Startup::Hidden
+    } else {
+        Startup::ShowPlayer
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -105,11 +123,12 @@ pub fn run() {
             tray::create_tray(app.handle())?;
             media::setup_media_controls(app.handle());
 
-            let startup_args: Vec<String> = std::env::args().collect();
-            if let Some(command) = parse_remote_command(&startup_args) {
-                tray::run_remote_command(app.handle(), command.as_bridge_command());
-            } else if !startup_args.iter().any(|arg| arg == "--background") {
-                tray::show_popover(app.handle());
+            match startup(&std::env::args().collect::<Vec<_>>()) {
+                Startup::Remote(command) => {
+                    tray::run_remote_command(app.handle(), command.as_bridge_command())
+                }
+                Startup::Hidden => {}
+                Startup::ShowPlayer => tray::show_popover(app.handle()),
             }
 
             Ok(())
@@ -122,4 +141,35 @@ pub fn run() {
                 tray::show_popover(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{startup, RemoteCommand, Startup};
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|arg| arg.to_string()).collect()
+    }
+
+    #[test]
+    fn a_native_launch_shows_the_player() {
+        for launch in [
+            &["tunebar"][..],
+            &["tunebar", "-psn_0_12345"],
+            &["tunebar", "--remote", "nonsense"],
+        ] {
+            assert!(
+                matches!(startup(&args(launch)), Startup::ShowPlayer),
+                "{launch:?}"
+            );
+        }
+        assert!(matches!(
+            startup(&args(&["tunebar", "--background"])),
+            Startup::Hidden
+        ));
+        assert!(matches!(
+            startup(&args(&["tunebar", "--remote", "pause"])),
+            Startup::Remote(RemoteCommand::Pause)
+        ));
+    }
 }

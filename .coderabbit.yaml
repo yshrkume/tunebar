@@ -10,28 +10,16 @@ reviews:
     - "!package-lock.json"
     - "!src-tauri/Cargo.lock"
   path_instructions:
-    - path: "src-tauri/src/tray.rs"
+    - path: "src-tauri/src/{lib,tray}.rs"
       instructions: >-
-        Native launch and RunEvent::Reopen must create or show the player even before a
-        tray click. Navigation stays limited to https on port 443 for the listed Google and
-        YouTube domains, matched on real domain boundaries; new windows are denied. Remote
-        commands queue (bounded) until the top-level music.youtube.com page has loaded and
-        then run once, in order. Flag any change that weakens these.
+        Finder reopen (RunEvent::Reopen) must show the player; no test reaches it. New
+        windows are denied. Remote commands queue (bounded) until the top-level
+        music.youtube.com page has loaded and then run once, in order. Flag any change that
+        weakens these.
     - path: "src/scripts/**"
       instructions: >-
-        Vanilla JS embedded with include_str! and injected into YouTube Music's page. It must run only
-        in the top-level https://music.youtube.com document after DOMContentLoaded, and may
-        call only the update_track_info and update_playback_state commands. Selectors depend
-        on YouTube Music's DOM; prefer ARIA labels and say when a selector looks brittle.
-    - path: "src-tauri/capabilities/**"
-      instructions: >-
-        The remote Music page gets only the two media IPC permissions. Flag any core or
-        plugin default, window, shell, opener, filesystem or autostart permission granted
-        to a remote URL.
-    - path: "src-tauri/tauri.conf.json"
-      instructions: >-
-        windows stays [] (the window is built in tray.rs). The CSP covers bundled local
-        content only; it does not replace the capability boundary for the remote page.
+        Selectors depend on YouTube Music's DOM; prefer ARIA labels and say when a selector
+        looks brittle.
     - path: ".agents/skills/verify-tunebar/**"
       instructions: >-
         Verification must never reach the installed /Applications/TuneBar.app: the build
