@@ -231,10 +231,16 @@ case "window-id":
     print(id)
 case "url":
     // AXURL of each web area: the top document's location.href, then any frames.
+    // Off the Music page (Google sign-in) only origin + path: its query can carry
+    // session or auth values that must not land in evidence files.
     for w in windows(app) {
         _ = walk(w, depth: 0, maxDepth: 60) { el, _ in
             if str(el, kAXRoleAttribute) == "AXWebArea", let u = attr(el, "AXURL") as? URL {
-                print(u.absoluteString)
+                if u.host == "music.youtube.com" {
+                    print(u.absoluteString)
+                } else {
+                    print("\(u.scheme ?? "")://\(u.host ?? "")\(u.path)")
+                }
             }
             return false
         }
