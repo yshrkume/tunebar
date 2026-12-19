@@ -9,6 +9,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_positioner::{Position, WindowExt};
 
 const MAIN_WINDOW_LABEL: &str = "main";
+const TRAY_IMAGE: &str = "TrayTemplate";
 const MUSIC_HOME: &str = "https://music.youtube.com/";
 const WINDOW_WIDTH: f64 = 400.0;
 const WINDOW_HEIGHT: f64 = 600.0;
@@ -48,8 +49,8 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
     let launch_login_clone = launch_login_item.clone();
 
-    TrayIconBuilder::new()
-        .icon(app.default_window_icon().unwrap().clone())
+    let tray = TrayIconBuilder::new()
+        .icon_templated(tauri::include_image!("icons/TrayTemplate.png"))
         .tooltip("TuneBar")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -102,6 +103,14 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
+    // AppKit loads TrayTemplate.png and TrayTemplate@2x.png from the bundle's Resources
+    // as one image with both resolutions, and the "Template" suffix makes it a template.
+    // An unbundled run (`tauri dev`) has no Resources and keeps the 1x image above.
+    if let Err(error) = tray.with_inner_tray_icon(|tray| {
+        tray.set_native_icon(Some(tray_icon::NativeIcon::Raw(TRAY_IMAGE.into())))
+    })? {
+        eprintln!("TuneBar: using the 1x tray image: {error}");
+    }
 
     Ok(())
 }
