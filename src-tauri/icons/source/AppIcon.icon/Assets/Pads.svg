@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="rotate(-13 344 672)">
+    <rect x="298" y="498" width="155" height="348" rx="77.5"/>
+  </g>
+  <g transform="translate(1024 0) scale(-1 1)">
+    <g transform="rotate(-13 344 672)">
+        <rect x="298" y="498" width="155" height="348" rx="77.5"/>
+      </g>
+  </g>
+</svg>

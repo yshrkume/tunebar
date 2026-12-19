@@ -1,0 +1,216 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:1.00000,0.72549,0.25490,1.00000",
+          "srgb:0.95294,0.29412,0.04314,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.26275,0.11765,0.10196,1.00000",
+          "srgb:0.10196,0.06667,0.07843,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Cushions",
+      "layers": [
+        {
+          "image-name": "Pads.svg",
+          "name": "Pads",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.33333,0.29412,0.34510,1.00000",
+                  "srgb:0.08235,0.07843,0.10196,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.80000,0.46275,1.00000",
+                  "srgb:0.95294,0.34902,0.11373,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.87059,0.87059,0.87059,1.00000"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.7
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.11
+      }
+    },
+    {
+      "name": "Cups",
+      "layers": [
+        {
+          "image-name": "Cups.svg",
+          "name": "Cups",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.98824,0.90196,1.00000",
+                  "srgb:1.00000,0.77647,0.47451,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.98431,0.97255,1.00000",
+                  "srgb:0.93725,0.71765,0.58039,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.80784,0.80784,0.80784,1.00000",
+                  "srgb:0.65882,0.65882,0.65882,1.00000"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.58
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.2
+      }
+    },
+    {
+      "name": "Band",
+      "layers": [
+        {
+          "image-name": "Headband.svg",
+          "name": "Headband",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.29020,0.26275,0.31373,1.00000",
+                  "srgb:0.09804,0.09412,0.13333,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.86275,0.52549,1.00000",
+                  "srgb:1.00000,0.50980,0.18039,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.93725,0.93725,0.93725,1.00000"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.48
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.08
+      }
+    },
+    {
+      "name": "Frame",
+      "layers": [
+        {
+          "image-name": "Yoke.svg",
+          "name": "Yoke",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.99216,0.88627,1.00000",
+                  "srgb:1.00000,0.81569,0.60392,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.95294,0.96863,1.00000,1.00000",
+                  "srgb:0.80000,0.63529,0.54902,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.92941,0.92941,0.92941,1.00000"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.52
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.17
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}
