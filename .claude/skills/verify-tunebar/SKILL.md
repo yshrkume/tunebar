@@ -39,8 +39,8 @@ Below, `tv` means that path. `tv help` lists every command.
   media keys. They go to whatever app is frontmost or to the user's Now Playing app.
   Use AX actions on the verify PID only (`tv ax press ...`). The helper posts only two
   kinds of synthetic event: keys sent with `tv ax key`, which go to the verify PID
-  alone (`CGEvent.postToPid`), and a right click on the verify tray icon, only when
-  that icon is inside the menu bar strip.
+  alone (`CGEvent.postToPid`), and a real left or right click on the verify tray icon,
+  only when that icon is inside the menu bar strip.
 - Playback is audible on the user's speakers. Pause (`tv remote pause`) as soon as a
   proof is captured.
 
@@ -96,7 +96,8 @@ page summary. It names any installed TuneBar it found as `untouched`. Ends with
 | Current page | `tv ax url` | The top document's `location.href` (AXURL of the web area). Off `music.youtube.com` it prints only origin and path, so sign-in query values never reach evidence. |
 | Window width | `tv ax resize <w> <h>` | Only to measure YouTube Music's responsive layout. The app always opens at 400x600. |
 | Find / inspect | `tv ax find "<label>" [role]`, `tv ax dump [depth]`, `tv state` | `tv state` prints the web area, player heading (track title), seek value and the Play/Pause button. |
-| Tray left click | `tv ax tray-press` | Toggles the player. Works only when the tray icon is visible (`tv ax tray-frame`). |
+| Tray left click | `tv ax tray-press` | Toggles the player. Works only when the tray icon is visible (`tv ax tray-frame`). AXPress does not take focus from the player. |
+| Real tray click | `tv ax tray-click [hold_ms]` | Moves the pointer to the icon and clicks. Use it for anything that depends on focus, such as "a second click hides the player". It refuses (exit 3) when another app's element is under the icon's center, such as a menu bar manager or the frontmost app's menus. |
 | Tray right-click menu | `tv ax tray-menu`, `tv ax tray-menu-press "<item>"` | Items: `Open TuneBar`, `Reload YouTube Music`, `Launch at Login`, `Picture in Picture`, `Quit TuneBar`. |
 
 Stable handles are YouTube Music's ARIA labels and the native menu titles above. Do

@@ -75,11 +75,13 @@ func trayItem(_ app: AXUIElement) -> AXUIElement? {
     return children(bar as! AXUIElement).first
 }
 
-// The tray item only exposes AXPress (a left click, which toggles the player).
-// The context menu needs a real right click at the icon's on-screen center.
-func rightClick(_ el: AXUIElement) -> Bool {
-    var p = CGPoint.zero, s = CGSize.zero
-    guard let pv = attr(el, kAXPositionAttribute), let sv = attr(el, kAXSizeAttribute) else { return false }
+// The tray item only exposes AXPress, which toggles the player without moving the
+// mouse. A real click at the icon's on-screen center also takes focus from the
+// player the way a user's click does, and the context menu needs a right click.
+func click(_ el: AXUIElement, _ button: CGMouseButton, holdMs: UInt32 = 50) -> Bool {
+    var p = CGPoint.zero, s = CGSize.zero, owner: pid_t = 0
+    guard let pv = attr(el, kAXPositionAttribute), let sv = attr(el, kAXSizeAttribute),
+          AXUIElementGetPid(el, &owner) == .success else { return false }
     AXValueGetValue(pv as! AXValue, .cgPoint, &p)
     AXValueGetValue(sv as! AXValue, .cgSize, &s)
     guard s.width > 0, s.height > 0 else { return false }
@@ -89,10 +91,25 @@ func rightClick(_ el: AXUIElement) -> Bool {
         die("tray icon is not visible in the menu bar (frame \(Int(p.x)),\(Int(p.y)) \(Int(s.width))x\(Int(s.height))); allow TuneBar Verify in System Settings > Menu Bar", 3)
     }
     let center = CGPoint(x: p.x + s.width / 2, y: p.y + s.height / 2)
-    for type in [CGEventType.rightMouseDown, .rightMouseUp] {
-        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: center, mouseButton: .right)?.post(tap: .cghidEventTap)
-        usleep(50_000)
-    }
+    let types: [CGEventType] = button == .right ? [.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp]
+    guard let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: center, mouseButton: .left),
+          let down = CGEvent(mouseEventSource: nil, mouseType: types[0], mouseCursorPosition: center, mouseButton: button),
+          let up = CGEvent(mouseEventSource: nil, mouseType: types[1], mouseCursorPosition: center, mouseButton: button)
+    else { return false }
+    // Move there first: a status item ignores a press that arrives without the
+    // pointer having entered it.
+    move.post(tap: .cghidEventTap)
+    usleep(150_000)
+    // A menu bar manager or the frontmost app's menus can cover the icon. Press
+    // only if the element under the pointer belongs to this app.
+    var hit: AXUIElement?, hitOwner: pid_t = 0
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(center.x), Float(center.y), &hit) == .success,
+          let hit, AXUIElementGetPid(hit, &hitOwner) == .success, hitOwner == owner
+    else { die("tray icon at \(Int(center.x)),\(Int(center.y)) is covered by another app (pid \(hitOwner)); not clicking", 3) }
+    down.post(tap: .cghidEventTap)
+    usleep(holdMs * 1000)
+    up.post(tap: .cghidEventTap)
+    usleep(50_000)
     return true
 }
 
@@ -106,7 +123,7 @@ func findMenu(_ root: AXUIElement) -> AXUIElement? {
 }
 
 func openTrayMenu(_ app: AXUIElement) -> AXUIElement? {
-    guard let item = trayItem(app), rightClick(item) else { return nil }
+    guard let item = trayItem(app), click(item, .right) else { return nil }
     // Search only under the tray item: the app's main menu bar also has AXMenus.
     for _ in 0..<30 {
         if let menu = findMenu(item) { return menu }
@@ -126,7 +143,7 @@ if args.count == 2, args[1] == "permissions" {
     exit(0)
 }
 guard AXIsProcessTrusted() else { die("Accessibility permission is not granted to this terminal host.") }
-guard args.count >= 3, let pid = pid_t(args[2]) else { die("usage: ax <windows|dump|find|press|tray-press|tray-menu|tray-menu-press> <pid> ...") }
+guard args.count >= 3, let pid = pid_t(args[2]) else { die("usage: ax <windows|dump|find|press|tray-press|tray-click|tray-menu|tray-menu-press> <pid> ...") }
 let app = AXUIElementCreateApplication(pid)
 AXUIElementSetMessagingTimeout(app, 5)
 
@@ -174,6 +191,10 @@ case "tray-press":
     let r = AXUIElementPerformAction(item, kAXPressAction as CFString)
     guard r == .success else { die("AXPress on tray icon failed: \(r.rawValue)", 1) }
     print("pressed tray icon")
+case "tray-click":
+    let hold = args.count > 3 ? UInt32(args[3]) ?? 50 : 50
+    guard let item = trayItem(app), click(item, .left, holdMs: hold) else { die("no tray icon for pid \(pid)", 1) }
+    print("clicked tray icon")
 case "tray-menu", "tray-menu-press":
     guard let menu = openTrayMenu(app) else { die("could not open tray menu for pid \(pid)", 1) }
     let items = children(menu)
