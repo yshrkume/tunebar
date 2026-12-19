@@ -149,7 +149,7 @@
   let lastArtist = "";
   let lastPlaying = null;
   let checkQueued = false;
-  let retryTimer = 0;
+  let retried = false;
   let trackInfo = null;
 
   // Title and byline share a parent that excludes the elapsed time, which changes every second.
@@ -169,13 +169,16 @@
     queueMicrotask(checkTrackChange);
   }
 
-  // A failed notification is sent again even if nothing else changes.
-  function retryLater() {
-    if (retryTimer) return;
-    retryTimer = setTimeout(() => {
-      retryTimer = 0;
-      scheduleCheck();
-    }, 2000);
+  // A failed notification is sent again by the next check. One check runs 2 s after a failure,
+  // even if nothing else changes, and only once until a notification succeeds.
+  function sent() {
+    retried = false;
+  }
+
+  function failed() {
+    if (retried) return;
+    retried = true;
+    setTimeout(scheduleCheck, 2000);
   }
 
   function updateWatchers() {
@@ -214,7 +217,7 @@
         window.__TAURI_INTERNALS__.invoke("update_track_info", {
           title: state.title,
           artist: state.artist,
-        }).catch(() => { lastTitle = ""; lastArtist = ""; retryLater(); });
+        }).then(sent, () => { lastTitle = ""; lastArtist = ""; failed(); });
       }
     }
 
@@ -225,7 +228,7 @@
       if (window.__TAURI_INTERNALS__) {
         window.__TAURI_INTERNALS__.invoke("update_playback_state", {
           playing: state.playing,
-        }).catch(() => { lastPlaying = null; retryLater(); });
+        }).then(sent, () => { lastPlaying = null; failed(); });
       }
     }
   }

@@ -217,12 +217,13 @@ test('a player bar rendered after the last media event is followed', async () =>
   ]);
 });
 
-test('a notification that keeps failing is retried once', async () => {
+test('a notification that keeps failing is retried once until one succeeds', async () => {
+  let failing = true;
   let attempts = 0;
   const p = bridgePage(undefined, {
     invoke: async () => {
       attempts++;
-      throw new Error('ipc unavailable');
+      if (failing) throw new Error('ipc unavailable');
     },
   });
   await settle();
@@ -232,6 +233,15 @@ test('a notification that keeps failing is retried once', async () => {
   await settle();
   assert.equal(attempts, 2);
   assert.equal(p.timers.length, 1);
+
+  failing = false;
+  const video = p.addVideo();
+  video.play();
+  await settle();
+  failing = true;
+  video.pause();
+  await settle();
+  assert.equal(p.timers.length, 2);
 });
 
 test('a failed notification is sent again', async () => {
