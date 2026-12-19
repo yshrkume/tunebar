@@ -4,16 +4,11 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
     "tauri": "tauri",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.1",
-    "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "@tauri-apps/cli": "2.13.1"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || ^26.12.1"

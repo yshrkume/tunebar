@@ -78,7 +78,7 @@ Quit TuneBar, then install to `/Applications` (the previous bundle is backed up)
 
 - **Tauri v2** - Application framework
 - **WKWebView** - Renders YouTube Music (Safari User-Agent)
-- **Vanilla TypeScript + Vite** - Frontend tooling
+- **Vanilla JavaScript** - Scripts injected into the YouTube Music page
 - **Rust** - Backend (tray management, media controls)
 - **objc2-media-player** - Now Playing metadata and media keys (MPNowPlayingInfoCenter, MPRemoteCommandCenter)
 - **tauri-plugin-positioner** - Window positioning near tray icon
@@ -109,7 +109,6 @@ Dependencies are locked in `package-lock.json` and `src-tauri/Cargo.lock` (audit
 
 - Tauri 2.13.1 includes the fix for [GHSA-w28w-mhc8-qvjv](https://github.com/tauri-apps/tauri/security/advisories/GHSA-w28w-mhc8-qvjv) (channel response access control; fixed in 2.11.6).
 - It also includes [GHSA-7gmj-67g7-phm9](https://github.com/tauri-apps/tauri/security/advisories/GHSA-7gmj-67g7-phm9) (Windows/Android origin confusion; fixed in 2.11.1). The platform-specific exploit is not a macOS issue.
-- Vite 8.4.4 includes the [GHSA-rq7h-c2jc-7f22](https://github.com/vitejs/vite/security/advisories/GHSA-rq7h-c2jc-7f22) and [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) fixes. The development server binds to loopback only.
 
 `npm audit` and `cargo audit` report zero known vulnerabilities with the reviewed locks.
 Cargo audit also reports informational warnings for Linux dependencies (`zbus_names`, `zvariant`,
@@ -121,7 +120,6 @@ Audit results are a dated check of known issues, not a guarantee against unknown
 ```sh
 npm ci
 npm test
-npm run build
 npm audit
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
