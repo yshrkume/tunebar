@@ -32,3 +32,6 @@ pnpm-debug.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Verification evidence (verify-tunebar skill)
+.verify-artifacts/
