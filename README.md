@@ -107,13 +107,13 @@ it does not replace the remote website's CSP or the native IPC capability bounda
 
 Dependencies are locked in `package-lock.json` and `src-tauri/Cargo.lock`:
 
-- Tauri 2.12.5 includes the fix for [GHSA-w28w-mhc8-qvjv](https://github.com/tauri-apps/tauri/security/advisories/GHSA-w28w-mhc8-qvjv) (channel response access control; fixed in 2.11.6).
+- Tauri 2.13.1 includes the fix for [GHSA-w28w-mhc8-qvjv](https://github.com/tauri-apps/tauri/security/advisories/GHSA-w28w-mhc8-qvjv) (channel response access control; fixed in 2.11.6).
 - It also includes [GHSA-7gmj-67g7-phm9](https://github.com/tauri-apps/tauri/security/advisories/GHSA-7gmj-67g7-phm9) (Windows/Android origin confusion; fixed in 2.11.1). The platform-specific exploit is not a macOS issue.
-- Vite 8.3.5 includes October's [GHSA-rq7h-c2jc-7f22](https://github.com/vitejs/vite/security/advisories/GHSA-rq7h-c2jc-7f22) fix. The development server binds to loopback only.
+- Vite 8.4.4 includes the [GHSA-rq7h-c2jc-7f22](https://github.com/vitejs/vite/security/advisories/GHSA-rq7h-c2jc-7f22) and [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) fixes. The development server binds to loopback only.
 
 `npm audit` and `cargo audit` report zero known vulnerabilities with the reviewed locks.
-Cargo audit also reports informational warnings for Linux dependencies (`glib`, `proc-macro-error`,
-`zbus_names`, `zvariant`, `zvariant_derive`); none is present in the `aarch64-apple-darwin` build tree.
+Cargo audit also reports informational warnings for Linux dependencies (`zbus_names`, `zvariant`,
+`zvariant_derive`); none is present in the `aarch64-apple-darwin` build tree.
 The macOS media integration's transitive `block` 0.1.6 emits a Rust future-compatibility warning;
 current builds pass, but this needs upstream replacement before a future incompatible Rust release.
 Audit results are a dated check of known issues, not a guarantee against unknown vulnerabilities.
