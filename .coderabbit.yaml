@@ -19,7 +19,7 @@ reviews:
         then run once, in order. Flag any change that weakens these.
     - path: "src/scripts/**"
       instructions: >-
-        Vanilla JS injected into YouTube Music's page, not bundled by Vite. It must run only
+        Vanilla JS embedded with include_str! and injected into YouTube Music's page. It must run only
         in the top-level https://music.youtube.com document after DOMContentLoaded, and may
         call only the update_track_info and update_playback_state commands. Selectors depend
         on YouTube Music's DOM; prefer ARIA labels and say when a selector looks brittle.

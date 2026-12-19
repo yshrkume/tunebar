@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Build output left by older checkouts that used Vite
+dist/
+
 # Rust / Tauri build output
 src-tauri/target/
 
