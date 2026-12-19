@@ -32,7 +32,7 @@ Popover Window (WebviewWindow)
 Rust Backend
   ├─ lib.rs      — Tauri setup, plugins, ActivationPolicy::Accessory (no Dock icon)
   ├─ tray.rs     — Tray icon, popover window creation/toggle, right-click menu
-  ├─ media.rs    — souvlaki media key integration, Now Playing metadata
+  ├─ media.rs    — MediaPlayer (objc2) media keys and Now Playing metadata
   └─ commands.rs — IPC commands (update_track_info, update_playback_state)
 ```
 
@@ -54,7 +54,7 @@ Rust Backend
 ## Known Constraints
 
 - CSP in `tauri.conf.json` applies to local bundled content. The remote Music page gets only media IPC permissions through an explicit remote capability and AppManifest. Do not grant core/plugin defaults to remote pages.
-- `souvlaki` v0.7 — media key crate. PlatformConfig `dbus_name`/`display_name` are Linux-only but required by the struct. `hwnd` is Windows-only. macOS needs no special config.
+- Media keys and Now Playing go straight to MediaPlayer through `objc2-media-player`. `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` are process-wide singletons, so there is no Rust-side media state.
 - Ad blocker selectors may need updating if YouTube Music changes its DOM structure.
 - The app is macOS-only (uses WKWebView, macOS-specific activation policy).
 
