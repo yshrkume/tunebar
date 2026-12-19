@@ -272,7 +272,7 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 
 #[cfg(test)]
 mod tests {
-    use super::is_allowed_navigation;
+    use super::{is_allowed_navigation, opens_in_browser};
 
     #[test]
     fn navigation_requires_https_and_real_google_domain_boundaries() {
@@ -294,6 +294,26 @@ mod tests {
             "mailto:test@example.com",
         ] {
             assert!(!is_allowed_navigation(&url.parse().unwrap()), "{url}");
+        }
+    }
+
+    #[test]
+    fn new_windows_open_only_https_pages_in_the_browser() {
+        for url in [
+            "https://policies.google.com/privacy",
+            "https://music.youtube.com/channel/UCvpredjG93ifbCP1Y77JyFA",
+        ] {
+            assert!(opens_in_browser(&url.parse().unwrap()), "{url}");
+        }
+        for url in [
+            "http://example.com/",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "mailto:test@example.com",
+            "itms-apps://apps.apple.com/app/id1",
+            "https://user:password@example.com/",
+        ] {
+            assert!(!opens_in_browser(&url.parse().unwrap()), "{url}");
         }
     }
 }
