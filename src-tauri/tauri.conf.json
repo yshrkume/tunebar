@@ -11,7 +11,16 @@
   },
   "app": {
     "withGlobalTauri": false,
-    "windows": [],
+    "windows": [
+      {
+        "label": "main",
+        "url": "https://music.youtube.com",
+        "width": 400,
+        "height": 600,
+        "visible": false,
+        "decorations": false
+      }
+    ],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost"
     }

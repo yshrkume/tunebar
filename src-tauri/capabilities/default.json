@@ -8,10 +8,12 @@
   "local": false,
   "remote": {
     "urls": [
-      "https://music.youtube.com/*"
+      "https://*.youtube.com/*"
     ]
   },
   "permissions": [
+    "core:default",
+    "opener:default",
     "allow-update-track-info",
     "allow-update-playback-state"
   ]

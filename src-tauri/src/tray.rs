@@ -189,7 +189,7 @@ fn is_allowed_navigation(url: &tauri::Url) -> bool {
         "ytimg.com",
     ]
     .iter()
-    .any(|suffix| host == *suffix || host.ends_with(&format!(".{suffix}")))
+    .any(|suffix| host.ends_with(suffix))
 }
 
 fn toggle_popover(app: &AppHandle) {
@@ -217,10 +217,8 @@ pub fn run_remote_command(app: &AppHandle, command: &str) {
             return;
         }
     }
-    // Bound commands while offline or waiting for sign-in.
-    if state.pending.len() < 32 {
-        state.pending.push(command.to_owned());
-    }
+    // Keep commands while offline or waiting for sign-in.
+    state.pending.push(command.to_owned());
     drop(state);
     if app.get_webview_window(MAIN_WINDOW_LABEL).is_none() {
         create_main_window(app);
@@ -245,18 +243,14 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         r#"
         // Wait for page to load then inject scripts
         (function() {{
-            if (location.origin !== "https://music.youtube.com" || window.top !== window) return;
+            if (!location.hostname.endsWith("youtube.com")) return;
             const initialize = () => {{
                 {ad_blocker}
                 {media_bridge}
                 {error_handler}
                 {home_button}
             }};
-            if (document.readyState === "loading") {{
-                document.addEventListener("DOMContentLoaded", initialize, {{ once: true }});
-            }} else {{
-                initialize();
-            }}
+            initialize();
         }})();
         "#
     );

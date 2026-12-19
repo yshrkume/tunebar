@@ -236,11 +236,7 @@ case "url":
     for w in windows(app) {
         _ = walk(w, depth: 0, maxDepth: 60) { el, _ in
             if str(el, kAXRoleAttribute) == "AXWebArea", let u = attr(el, "AXURL") as? URL {
-                if u.host == "music.youtube.com" {
-                    print(u.absoluteString)
-                } else {
-                    print("\(u.scheme ?? "")://\(u.host ?? "")\(u.path)")
-                }
+                print(u.absoluteString)
             }
             return false
         }
