@@ -157,7 +157,7 @@
   // Replacing that parent or any ancestor detaches it without a record on it. The ancestors'
   // own child lists show the replacement and nothing else.
   const ancestorObserver = new MutationObserver(() => {
-    if (!trackInfo?.isConnected) scheduleCheck();
+    if (!trackInfo.isConnected) scheduleCheck();
   });
   // Watches the whole document only while the title is missing or a queued command cannot run.
   const pageObserver = new MutationObserver(scheduleCheck);

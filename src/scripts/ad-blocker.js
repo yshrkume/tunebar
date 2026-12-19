@@ -65,7 +65,7 @@
   }
 
   // An ad starts by adding classes or overlay elements inside the player. Media events reveal
-  // which element that is, so a player created or replaced after injection is still watched.
+  // the player element, so a player created or replaced after injection is still watched.
   const playerObserver = new MutationObserver(skipVideoAds);
   let player = null;
 
