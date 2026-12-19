@@ -12,6 +12,10 @@ const MAIN_WINDOW_LABEL: &str = "main";
 const MUSIC_HOME: &str = "https://music.youtube.com/";
 const WINDOW_WIDTH: f64 = 400.0;
 const WINDOW_HEIGHT: f64 = 600.0;
+// Pressing the tray icon takes focus from the player before the click arrives.
+// The left-press count when a held press hid the player tells the click that
+// follows apart from a later one.
+static HIDDEN_BY_PRESS: Mutex<Option<u32>> = Mutex::new(None);
 // Use Safari UA — WKWebView IS WebKit so this is legitimate.
 // Chrome UA gets blocked by Google Sign-In ("This browser may not be secure").
 // Safari UA works for both Google login and YouTube Music.
@@ -198,8 +202,35 @@ fn toggle_popover(app: &AppHandle) {
             let _ = window.hide();
             return;
         }
+        let hidden_by = HIDDEN_BY_PRESS
+            .lock()
+            .ok()
+            .and_then(|mut press| press.take());
+        if hidden_by.is_some_and(|press| press == left_press_count()) {
+            return;
+        }
     }
     show_popover(app);
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+    fn CGEventSourceCounterForEventType(state: i32, event_type: u32) -> u32;
+}
+
+const COMBINED_SESSION_STATE: i32 = 0;
+const LEFT_BUTTON: u32 = 0;
+const LEFT_MOUSE_DOWN: u32 = 1;
+
+fn left_button_down() -> bool {
+    // SAFETY: reads the session's mouse state; takes plain integers, no pointers.
+    unsafe { CGEventSourceButtonState(COMBINED_SESSION_STATE, LEFT_BUTTON) }
+}
+
+fn left_press_count() -> u32 {
+    // SAFETY: as above.
+    unsafe { CGEventSourceCounterForEventType(COMBINED_SESSION_STATE, LEFT_MOUSE_DOWN) }
 }
 
 #[derive(Default)]
@@ -308,6 +339,9 @@ fn create_main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
                     tauri::WindowEvent::Focused(false)
                         if has_focus.swap(false, Ordering::Relaxed) =>
                     {
+                        if let Ok(mut press) = HIDDEN_BY_PRESS.lock() {
+                            *press = left_button_down().then(left_press_count);
+                        }
                         let _ = win_clone.hide();
                     }
                     tauri::WindowEvent::CloseRequested { api, .. } => {
