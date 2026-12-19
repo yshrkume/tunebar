@@ -138,9 +138,17 @@
     return !buttons || Boolean(findButton(buttons));
   }
 
+  // Only the last queued command may wait for its button. A newer command supersedes a skip
+  // that cannot run yet, so the skip is dropped rather than holding the queue or firing late.
   function flushPendingRemoteCommand() {
-    while (pendingCommands.length && canRun(pendingCommands[0])) {
-      window.__MUSIC_BRIDGE__.runCommand(pendingCommands.shift());
+    while (pendingCommands.length && getVideo()) {
+      if (canRun(pendingCommands[0])) {
+        window.__MUSIC_BRIDGE__.runCommand(pendingCommands.shift());
+      } else if (pendingCommands.length > 1) {
+        pendingCommands.shift();
+      } else {
+        break;
+      }
     }
   }
 
