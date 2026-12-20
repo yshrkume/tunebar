@@ -10,6 +10,7 @@
 //   ax key <pid> <[cmd+][shift+]key>          post a key event to <pid> only
 //   ax url <pid>                              AXURL of each web area (location.href)
 //   ax resize <pid> <w> <h>                   resize the first window
+//   ax overlaps <pid> <name> [role]           controls/text on top whose frame intersects it (exit 1 if any)
 //   ax window-id <pid>                        CGWindowID of the on-screen TuneBar window
 //   ax tray-frame <pid>                       print the tray icon frame and whether it is on-screen
 //   ax tray-press <pid>                       left-click the tray icon (AXPress)
@@ -38,11 +39,16 @@ func children(_ el: AXUIElement) -> [AXUIElement] {
     (attr(el, kAXChildrenAttribute) as? [AXUIElement]) ?? []
 }
 
-func frame(_ el: AXUIElement) -> String {
+func rect(_ el: AXUIElement) -> CGRect {
     var p = CGPoint.zero, s = CGSize.zero
     if let pv = attr(el, kAXPositionAttribute) { AXValueGetValue(pv as! AXValue, .cgPoint, &p) }
     if let sv = attr(el, kAXSizeAttribute) { AXValueGetValue(sv as! AXValue, .cgSize, &s) }
-    return "\(Int(p.x)),\(Int(p.y)) \(Int(s.width))x\(Int(s.height))"
+    return CGRect(origin: p, size: s)
+}
+
+func frame(_ el: AXUIElement) -> String {
+    let r = rect(el)
+    return "\(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))"
 }
 
 func describe(_ el: AXUIElement) -> String {
@@ -306,6 +312,51 @@ case "key":
         usleep(30_000)
     }
     print("key \(args[3]) -> pid \(pid)")
+case "overlaps":
+    // Controls and visible content (text, images) whose frame intersects the named
+    // element's frame. One counts only when a hit test inside its frame lands on it, so
+    // links the player page covers (the home page beneath it) are listed as hidden.
+    guard args.count >= 4 else { die("usage: ax overlaps <pid> <name> [role]") }
+    let role = args.count > 4 ? args[4] : nil
+    var target: AXUIElement?
+    var shown: [AXUIElement] = []
+    let shownRoles: Set = ["AXButton", "AXLink", "AXRadioButton", "AXCheckBox", "AXSlider",
+        "AXTextField", "AXComboBox", "AXPopUpButton", "AXMenuButton", "AXTab",
+        "AXStaticText", "AXImage", "AXHeading"]
+    for w in windows(app) {
+        _ = walk(w, depth: 0, maxDepth: 60) { el, _ in
+            if target == nil, matches(el, args[3], role) { target = el }
+            else if shownRoles.contains(str(el, kAXRoleAttribute)) { shown.append(el) }
+            return false
+        }
+    }
+    guard let target else { die("no element named \"\(args[3])\"\(role.map { " with role \($0)" } ?? "")", 1) }
+    func isWithin(_ el: AXUIElement, _ ancestor: AXUIElement) -> Bool {
+        var cur: AXUIElement? = el
+        while let c = cur {
+            if CFEqual(c, ancestor) { return true }
+            cur = attr(c, kAXParentAttribute).map { $0 as! AXUIElement }
+        }
+        return false
+    }
+    let t = rect(target)
+    print("target \(describe(target)) frame=\(frame(target))")
+    var hits = 0
+    for el in shown where !isWithin(el, target) && !isWithin(target, el) {
+        let r = rect(el), i = r.intersection(t)
+        guard !i.isNull, i.width > 0, i.height > 0 else { continue }
+        // Sample a 5x5 grid inside the element and ask which element is on top there.
+        var visible = false
+        for gx in 1...5 { for gy in 1...5 where !visible {
+            let x = r.minX + r.width * CGFloat(gx) / 6, y = r.minY + r.height * CGFloat(gy) / 6
+            var hit: AXUIElement?
+            if AXUIElementCopyElementAtPosition(app, Float(x), Float(y), &hit) == .success, let hit, isWithin(hit, el) { visible = true }
+        } }
+        let line = "\(describe(el)) frame=\(frame(el)) intersection=\(Int(i.width))x\(Int(i.height))"
+        if visible { hits += 1; print("OVERLAP " + line) } else { print("hidden  " + line) }
+    }
+    print(hits == 0 ? "no overlaps" : "\(hits) overlap(s)")
+    exit(hits == 0 ? 0 : 1)
 default:
     die("unknown command \(args[1])")
 }
