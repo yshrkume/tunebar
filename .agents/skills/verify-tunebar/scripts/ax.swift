@@ -315,7 +315,9 @@ case "key":
 case "overlaps":
     // Controls and visible content (text, images) whose frame intersects the named
     // element's frame. One counts only when a hit test inside its frame lands on it, so
-    // links the player page covers (the home page beneath it) are listed as hidden.
+    // links the player page covers (the home page beneath it) are listed as unseen. Hit
+    // tests run at points 2px apart, so a strip of the element narrower than that left
+    // uncovered beside the target can go unseen: unseen is not proof it is covered.
     guard args.count >= 4 else { die("usage: ax overlaps <pid> <name> [role]") }
     let role = args.count > 4 ? args[4] : nil
     var target: AXUIElement?
@@ -359,7 +361,7 @@ case "overlaps":
         }
         let visible = seen(in: t.insetBy(dx: -8, dy: -8).intersection(r), cap: .max) || seen(in: r, cap: 48)
         let line = "\(describe(el)) frame=\(frame(el)) intersection=\(Int(i.width))x\(Int(i.height))"
-        if visible { hits += 1; print("OVERLAP " + line) } else { print("hidden  " + line) }
+        if visible { hits += 1; print("OVERLAP " + line) } else { print("unseen  " + line) }
     }
     print(hits == 0 ? "no overlaps" : "\(hits) overlap(s)")
     exit(hits == 0 ? 0 : 1)
