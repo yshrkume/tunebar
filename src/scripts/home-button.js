@@ -10,12 +10,29 @@
   // They disagree when a track opens while the tabs sheet was last open: the layout reports
   // PLAYER_PAGE_OPEN, yet the page shows the sheet.
   const OPEN_PLAYER_STATES = new Set(["PLAYER_PAGE_OPEN", "MINIPLAYER_IN_PLAYER_PAGE"]);
-  // Full player: right of the collapse chevron (hit area ends at 68px). YouTube Music centers
-  //   its own Song/Video (Audio/Video) toggle in that row from 129px, so stay left of it.
+
+  // Full player: beside the collapse chevron, whose hit area ends 68px from the row's start
+  // edge (left, or right in right-to-left languages). YouTube Music centers its Song/Video
+  // (Audio/Video) toggle in the same row. It starts at 129px in English but as close as 94px
+  // with long labels (Slovenian), so Home narrows to fit the gap, down to a 24px target.
+  const CHEVRON_END = 68;
+  const GAP = 4;
+  function fullPlayerPlace() {
+    const toggle = document
+      .querySelector("ytmusic-player-page[has-av-switcher] ytmusic-av-toggle")
+      ?.getBoundingClientRect();
+    const rtl = document.documentElement.dir === "rtl";
+    const toggleStart = toggle ? (rtl ? innerWidth - toggle.right : toggle.left) : innerWidth;
+    const room = toggleStart - CHEVRON_END;
+    const size = Math.max(24, Math.min(32, room - 2 * GAP));
+    const start = CHEVRON_END + Math.min(GAP, (room - size) / 2);
+    return { top: `${32 - size / 2}px`, insetInlineStart: `${start}px`, width: `${size}px`, height: `${size}px` };
+  }
+
   // Tabs sheet (Up next, Lyrics, ...): the 20px band between the 64px mini player and the tabs.
   const PLACE_BY_PAGE_VIEW = {
-    FULL_PLAYER_VIEW: { top: "16px", left: "72px", width: "32px", height: "32px" },
-    TABS_VIEW: { top: "64px", left: "calc(50% - 14px)", width: "28px", height: "20px" },
+    FULL_PLAYER_VIEW: fullPlayerPlace,
+    TABS_VIEW: () => ({ top: "64px", insetInlineStart: "calc(50% - 14px)", width: "28px", height: "20px" }),
   };
 
   // The logo link uses YouTube Music's own navigation, which keeps playback going.
@@ -53,7 +70,7 @@
   function sync() {
     const state = document.querySelector("ytmusic-app-layout")?.getAttribute("player-ui-state");
     const view = document.querySelector("ytmusic-player-page")?.getAttribute("player-page-ui-state");
-    const place = OPEN_PLAYER_STATES.has(state) && PLACE_BY_PAGE_VIEW[view];
+    const place = OPEN_PLAYER_STATES.has(state) && PLACE_BY_PAGE_VIEW[view]?.();
     button.style.display = place ? "flex" : "none";
     if (place) Object.assign(button.style, place);
   }
@@ -61,7 +78,7 @@
   new MutationObserver(sync).observe(document.documentElement, {
     attributes: true,
     subtree: true,
-    attributeFilter: ["player-ui-state", "player-page-ui-state"],
+    attributeFilter: ["player-ui-state", "player-page-ui-state", "has-av-switcher"],
   });
   sync();
 })();
