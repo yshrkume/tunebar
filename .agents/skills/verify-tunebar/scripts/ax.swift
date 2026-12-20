@@ -321,7 +321,7 @@ case "overlaps":
     var target: AXUIElement?
     var shown: [AXUIElement] = []
     let shownRoles: Set = ["AXButton", "AXLink", "AXRadioButton", "AXCheckBox", "AXSlider",
-        "AXTextField", "AXComboBox", "AXPopUpButton", "AXMenuButton", "AXTab",
+        "AXTextField", "AXComboBox", "AXPopUpButton", "AXMenuButton", "AXTab", "AXToolbar",
         "AXStaticText", "AXImage", "AXHeading"]
     for w in windows(app) {
         _ = walk(w, depth: 0, maxDepth: 60) { el, _ in
@@ -345,10 +345,12 @@ case "overlaps":
     for el in shown where !isWithin(el, target) && !isWithin(target, el) {
         let r = rect(el), i = r.intersection(t)
         guard !i.isNull, i.width > 0, i.height > 0 else { continue }
-        // Sample a 5x5 grid inside the element and ask which element is on top there.
+        // Ask which element is on top at points 2px apart (at most 48 per axis), so a strip
+        // of the element left uncovered beside the target still counts.
+        let nx = min(48, max(1, Int((r.width / 2).rounded(.up)))), ny = min(48, max(1, Int((r.height / 2).rounded(.up))))
         var visible = false
-        for gx in 1...5 { for gy in 1...5 where !visible {
-            let x = r.minX + r.width * CGFloat(gx) / 6, y = r.minY + r.height * CGFloat(gy) / 6
+        for gx in 0..<nx { for gy in 0..<ny where !visible {
+            let x = r.minX + r.width * (CGFloat(gx) + 0.5) / CGFloat(nx), y = r.minY + r.height * (CGFloat(gy) + 0.5) / CGFloat(ny)
             var hit: AXUIElement?
             if AXUIElementCopyElementAtPosition(app, Float(x), Float(y), &hit) == .success, let hit, isWithin(hit, el) { visible = true }
         } }
