@@ -212,6 +212,7 @@ Commands:
   ax <sub> [args]           raw AX helper on the verify pid: windows | dump [depth] | find <name> [role]
                             | press <name> [role] | press-child <name> <role> <childRole>
                             | set <name> <role> <value> | key <[cmd+][shift+]key> | url | resize <w> <h>
+                            | overlaps <name> [role]
                             | window-id | tray-frame | tray-press | tray-click [hold_ms] | tray-menu | tray-menu-press <title>
   evidence <name> [note]    write AX proof (+ PNG if Screen Recording is granted) to $EVIDENCE_ROOT/<run>/
   stop                      stop only the instance this tool started; keeps evidence
