@@ -345,15 +345,19 @@ case "overlaps":
     for el in shown where !isWithin(el, target) && !isWithin(target, el) {
         let r = rect(el), i = r.intersection(t)
         guard !i.isNull, i.width > 0, i.height > 0 else { continue }
-        // Ask which element is on top at points 2px apart (at most 48 per axis), so a strip
-        // of the element left uncovered beside the target still counts.
-        let nx = min(48, max(1, Int((r.width / 2).rounded(.up)))), ny = min(48, max(1, Int((r.height / 2).rounded(.up))))
-        var visible = false
-        for gx in 0..<nx { for gy in 0..<ny where !visible {
-            let x = r.minX + r.width * (CGFloat(gx) + 0.5) / CGFloat(nx), y = r.minY + r.height * (CGFloat(gy) + 0.5) / CGFloat(ny)
-            var hit: AXUIElement?
-            if AXUIElementCopyElementAtPosition(app, Float(x), Float(y), &hit) == .success, let hit, isWithin(hit, el) { visible = true }
-        } }
+        // Ask which element is on top at points 2px apart: densely within 8px of the target,
+        // where an uncovered strip beside it would be, then across the whole element (at most
+        // 48 points per axis, so wider spacing on large elements away from the target).
+        func seen(in area: CGRect, cap: Int) -> Bool {
+            let nx = min(cap, max(1, Int((area.width / 2).rounded(.up)))), ny = min(cap, max(1, Int((area.height / 2).rounded(.up))))
+            for gx in 0..<nx { for gy in 0..<ny {
+                let x = area.minX + area.width * (CGFloat(gx) + 0.5) / CGFloat(nx), y = area.minY + area.height * (CGFloat(gy) + 0.5) / CGFloat(ny)
+                var hit: AXUIElement?
+                if AXUIElementCopyElementAtPosition(app, Float(x), Float(y), &hit) == .success, let hit, isWithin(hit, el) { return true }
+            } }
+            return false
+        }
+        let visible = seen(in: t.insetBy(dx: -8, dy: -8).intersection(r), cap: .max) || seen(in: r, cap: 48)
         let line = "\(describe(el)) frame=\(frame(el)) intersection=\(Int(i.width))x\(Int(i.height))"
         if visible { hits += 1; print("OVERLAP " + line) } else { print("hidden  " + line) }
     }

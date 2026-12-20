@@ -114,10 +114,12 @@ test('Home keeps to the chevron in right-to-left layouts, where the row is mirro
   const p = page({ dir: 'rtl' });
   const [home] = p.controls();
   p.show('PLAYER_PAGE_OPEN');
-  p.showToggle(94, 306);
+  // Off-center, so measuring from the wrong edge leaves a narrower gap.
+  p.showToggle(100, 290);
   assert.equal(home.style.left, undefined);
   const start = px(home.style.insetInlineStart), width = px(home.style.width);
-  assert.ok(start >= 68 && start + width <= 400 - 306, `${start} + ${width}`);
+  assert.ok(start >= 68 && start + width <= 400 - 290, `${start} + ${width}`);
+  assert.equal(width, 32, `${start} + ${width}`);
 });
 
 // Measured: the mini player ends at y=64 and the tab row (Up next, Lyrics, ...) starts at y=84.
