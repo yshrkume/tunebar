@@ -6,7 +6,7 @@
 # iconset sizes, rendered from AppIcon.icon) and icon.png (512 px), plus
 # .github/assets/icon.png (256 px, shown at 128 px in the README header) and
 # .github/assets/social-preview.png (1280x640, uploaded by hand in the repo settings).
-# Needs Xcode (ictool), sips, iconutil and ImageMagick.
+# Needs Xcode (ictool, pngcrush), sips, iconutil and ImageMagick.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -41,6 +41,16 @@ iconutil -c icns -o "$icons/icon.icns" "$set_dir"
 cp "$set_dir/icon_256x256@2x.png" "$icons/icon.png"
 mkdir -p "$root/.github/assets"
 cp "$set_dir/icon_128x128@2x.png" "$root/.github/assets/icon.png"
+
+# pngcrush ships with Xcode and recompresses the icon losslessly, keeping
+# reruns byte-identical. Strip metadata first because this pngcrush crashes on
+# some ancillary chunks (iCCP, eXIf) written by ImageMagick.
+optimize_png() { # <file>
+  magick "$1" -strip -depth 8 -define png:exclude-chunks=date,time "PNG32:$work/stripped.png"
+  "$(xcrun -f pngcrush)" -q -reduce -rem alla "$work/stripped.png" "$work/optimized.png"
+  mv "$work/optimized.png" "$1"
+}
+optimize_png "$root/.github/assets/icon.png"
 
 render 400 "$work/preview-icon.png"
 magick -size 1280x640 radial-gradient:'#3a1a0e'-'#0d1117' \
