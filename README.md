@@ -5,25 +5,36 @@
   Pick a playlist, click back to work and control playback from Raycast or Terminal.
 </p>
 
-<p align="center"><a href="#install">Install</a> · <a href="#build-from-source">Source build</a> · <a href="https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4">Demo</a> · <a href="README.ja.md">日本語</a></p>
+<p align="center"><a href="#install">Download for macOS</a> · <a href="#build-from-source">Build from source</a> · <a href="https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4">10-second demo</a> · <a href="README.ja.md">日本語</a></p>
 
 <p align="center"><img src=".github/assets/search.png" width="200" hspace="6" alt="Search results for lofi piano"> <img src=".github/assets/lofi.png" width="200" hspace="6" alt="Playing Still in TuneBar"></p>
 
 ## Install
 
-TuneBar is free, unofficial and [MIT licensed](LICENSE). It targets current macOS. The prebuilt app is for Apple silicon.
+TuneBar is a free, unofficial app for macOS. The download requires Apple silicon.
 
-**Before you download** — TuneBar is ad-hoc signed. Apple has not notarized it. Gatekeeper rejected this build in our assessment. If macOS blocks the app, keep your security settings on and [build from source](#build-from-source). A checksum checks file integrity only.
+> Apple hasn’t notarized TuneBar. If macOS blocks it, keep Gatekeeper enabled and [build from source](#build-from-source).
 
-1. Download [TuneBar 0.2.3 for Apple silicon (DMG, 7 MB)](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg) and its [SHA-256 checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg.sha256).
-2. Run `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256`. Stop if it fails.
-3. Open the DMG and drag **TuneBar → Applications**. If updating, quit TuneBar first and choose **Replace** when Finder asks.
-4. Eject the disk and open TuneBar from Applications. Look for the headphones in the menu bar. TuneBar has no Dock icon.
+**[Download TuneBar 0.2.3 for Mac](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg)** · DMG · 7 MB
 
 <details>
-<summary>Homebrew (ZIP of the same unnotarized app)</summary>
+<summary>Verify the download with SHA-256</summary>
 
-Review the [cask](Casks/tunebar.rb) before trusting it. Run these commands only if you trust the publisher and have no existing copy in Applications.
+Save the [checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg.sha256) alongside the DMG in Downloads. Run this in Terminal and continue only if it prints `OK`.
+
+```sh
+cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256
+```
+
+</details>
+
+1. Open the DMG and drag **TuneBar** to **Applications**. If updating, quit TuneBar first and choose **Replace** when prompted.
+2. Eject the disk and open TuneBar from Applications. Look for the headphones in the menu bar. TuneBar has no Dock icon.
+
+<details>
+<summary>Install with Homebrew</summary>
+
+Homebrew installs the same unnotarized app. Review the [cask](Casks/tunebar.rb) before trusting it. Start with no copy of TuneBar in Applications.
 
 ```sh
 brew tap yshrkume/tunebar https://github.com/yshrkume/tunebar.git
@@ -31,13 +42,36 @@ brew trust --cask yshrkume/tunebar/tunebar
 brew install --cask yshrkume/tunebar/tunebar
 ```
 
-Quit TuneBar before running `brew uninstall --cask yshrkume/tunebar/tunebar`. We verified the download and checksum with `brew fetch`. Gatekeeper still applies.
-
 </details>
 
-### Build from source
+## Play your first song
 
-Install Xcode Command Line Tools, Rust 1.92 or newer with rustfmt and Clippy, and the Node version in [.node-version](.node-version).
+Search for **lofi piano** and play a public playlist. You can try this without signing in where YouTube Music allows it.
+
+- Click outside the player to hide it. Click the headphones or reopen TuneBar from Finder to bring it back.
+- Use the Mac media keys to control playback. Right-click the headphones to reload YouTube Music, enable **Launch at Login**, use **Picture in Picture** or quit.
+
+### Control TuneBar from Raycast or Terminal
+
+To pause or resume TuneBar without opening the player, run this in Terminal or add it to a Raycast Script Command while TuneBar is running.
+
+```sh
+/Applications/TuneBar.app/Contents/MacOS/tunebar --remote toggle
+```
+
+Replace `toggle` with `play`, `pause`, `next` or `previous` to send a specific command.
+
+## Privacy
+
+TuneBar opens [YouTube Music](https://music.youtube.com/) in a WebKit view. Google receives your requests. Reloading preserves cookies and your sign-in session. TuneBar runs [scripts](src/scripts) to control playback, hide ads and skip video ads.
+
+## Uninstall
+
+Sign out if needed, turn off **Launch at Login** and quit TuneBar. Move the app to Trash or, for Homebrew, run `brew uninstall --cask yshrkume/tunebar/tunebar`. Local WebKit data and backups remain.
+
+## Build from source
+
+Install Xcode Command Line Tools, Rust 1.92 or newer with rustfmt and Clippy, and the Node.js version in [.node-version](.node-version). Quit TuneBar before installing.
 
 ```sh
 git clone https://github.com/yshrkume/tunebar.git
@@ -49,34 +83,10 @@ npm run tauri build -- --bundles app -- --locked
 ./install.sh
 ```
 
-The installer checks the signature and backs up an existing app under `~/Library/Application Support/TuneBar/Backups`. Quit TuneBar before installing.
-
-## Try it without signing in
-
-Open TuneBar and search for **lofi piano**. Pick a public playlist and press Play. Click outside to hide the player. Click the menu bar icon or reopen TuneBar from Finder to bring it back. Availability depends on YouTube Music and your region.
-
-TuneBar loads [YouTube Music](https://music.youtube.com/) in a macOS web view. Google receives your requests. TuneBar injects [scripts](src/scripts) to control playback, hide ads and skip video ads. Reloading keeps cookies and sign-in data. Service changes can affect playback.
-
-Right-click the icon for **Reload YouTube Music**, **Launch at Login**, **Picture in Picture** and **Quit TuneBar**. You can also use the Mac media keys.
-
-### Control playback from Raycast or Terminal
-
-With TuneBar running, put this line in a Raycast Script Command or run it in Terminal.
-
-```sh
-/Applications/TuneBar.app/Contents/MacOS/tunebar --remote toggle
-```
-
-Replace `toggle` with `play`, `pause`, `next` or `previous`.
-
-## Uninstall
-
-Sign out first if needed. Turn off **Launch at Login**, quit TuneBar and move the app to Trash. This leaves local WebKit data and backups in place.
+The installer checks the signature and backs up an existing app under `~/Library/Application Support/TuneBar/Backups`.
 
 ## Contribute
 
-[Separate system CA maintenance notes](scripts/system-ca.md) are unrelated to installation.
+[Report a problem](https://github.com/yshrkume/tunebar/issues) with your macOS version and steps to reproduce it, or [read the contributor guide](CONTRIBUTING.md). TuneBar is [MIT licensed](LICENSE).
 
-Use [the isolated verification guide](.agents/skills/verify-tunebar/SKILL.md) to test alongside an installed copy. A normal development build shares its identifier. Maintainers with [uv](https://docs.astral.sh/uv/) on Apple silicon can run `./scripts/package-macos.sh` to create a verified DMG, ZIP and SHA-256 checksums in `dist/`.
-
-If TuneBar fits your workflow, [star the project](https://github.com/yshrkume/tunebar) or [report a problem](https://github.com/yshrkume/tunebar/issues) with your macOS version and steps to reproduce it.
+If TuneBar makes it easier to listen while you work, consider [starring the project](https://github.com/yshrkume/tunebar).

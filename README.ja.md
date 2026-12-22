@@ -2,34 +2,91 @@
 
 <p align="center">
   <strong>Mac のメニューバーで YouTube Music を再生</strong><br>
-  曲を選んだら、クリックで作業に戻れます。Raycast やターミナルからも操作できます。
+  作業中も音楽を流したまま、Raycast やターミナルから操作できます。
 </p>
 
-<p align="center"><a href="#インストール">インストール</a> · <a href="https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4">10秒のデモ</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="#インストール">Mac 版をダウンロード</a> · <a href="https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4">10秒のデモ</a> · <a href="README.md">English</a></p>
 
 <p align="center"><img src=".github/assets/search.png" width="200" hspace="6" alt="lofi piano の検索結果"> <img src=".github/assets/lofi.png" width="200" hspace="6" alt="TuneBar での再生画面"></p>
 
 ## インストール
 
-現行 macOS 向けの無料の非公式アプリです。配布版は Apple Silicon 用です。アドホック署名のみで Apple の公証を受けておらず、手元の Gatekeeper の判定は拒否でした。ブロックされた場合は保護設定を維持し、[ソースからビルド](README.md#build-from-source)してください。
+TuneBar は macOS 向けの無料の非公式アプリです。配布版は Apple シリコン搭載の Mac 用です。
 
-1. [TuneBar 0.2.3（DMG、7 MB）](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg) と [SHA-256 ファイル](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg.sha256) をダウンロードします。
-2. `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256` でファイルの一致を確認します。失敗した場合は中止してください。
-3. DMG を開き、左の **TuneBar** を右の **アプリケーション** フォルダへドラッグします。更新時は先に TuneBar を終了し、Finder で「置き換える」を選びます。
-4. ディスクを取り出し、アプリケーションから TuneBar を開きます。メニューバーにヘッドホンのアイコンが表示されます。Dock には表示されません。
+> TuneBar は Apple の公証を受けていません。macOS が起動をブロックした場合は、保護設定を維持したまま[ソースからビルド](#ソースからビルド)してください。
 
-## ログイン前に試す
+**[Mac 版 TuneBar 0.2.3 をダウンロード](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg)** · DMG · 7 MB
 
-Finder から開き、`lofi piano` で検索して公開プレイリストを再生します。メニューバーのアイコンで表示を切り替え、右クリックで再読み込みや自動起動の設定ができます。利用できる曲は地域などで異なります。
+<details>
+<summary>SHA-256 でダウンロードしたファイルを確認する</summary>
 
-YouTube Music を WebView に表示するため、Google にリクエストが送られます。再生制御や広告の非表示・スキップには[スクリプト](src/scripts)を使います。再読み込み後もログイン状態は残ります。
+[チェックサム](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg.sha256) を DMG と一緒に「ダウンロード」に保存します。ターミナルで次のコマンドを実行し、`OK` と表示された場合のみ先に進んでください。
 
-起動中に次のコマンドで再生と一時停止を切り替えられます。
+```sh
+cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256
+```
+
+</details>
+
+1. DMG を開き、**TuneBar** を **アプリケーション** フォルダにドラッグします。更新時は先に TuneBar を終了し、Finder で「置き換える」を選びます。
+2. ディスクを取り出し、アプリケーションから TuneBar を開きます。メニューバーのヘッドホンが目印です。Dock には表示されません。
+
+<details>
+<summary>Homebrew でインストールする</summary>
+
+Homebrew 版も未公証です。アプリケーションに TuneBar がないことを確認し、[Cask の内容](Casks/tunebar.rb)を信頼できる場合のみ実行してください。
+
+```sh
+brew tap yshrkume/tunebar https://github.com/yshrkume/tunebar.git
+brew trust --cask yshrkume/tunebar/tunebar
+brew install --cask yshrkume/tunebar/tunebar
+```
+
+</details>
+
+## 曲を再生する
+
+**lofi piano** で検索し、公開プレイリストを再生してみてください。地域や YouTube Music の利用条件によっては、ログイン前でも試せます。
+
+- プレイヤーの外をクリックすると画面が隠れます。メニューバーのヘッドホンをクリックするか、Finder から開くと再表示できます。
+- Mac のメディアキーで再生を操作できます。ヘッドホンを右クリックすると、再読み込み、ログイン時の自動起動、ピクチャ・イン・ピクチャ、終了を選べます。
+
+### Raycast やターミナルから操作する
+
+TuneBar の起動中に次のコマンドを実行すると、プレイヤーを開かずに再生と一時停止を切り替えられます。Raycast の Script Command でも使えます。
 
 ```sh
 /Applications/TuneBar.app/Contents/MacOS/tunebar --remote toggle
 ```
 
-削除するには必要に応じてログアウトし、Launch at Login をオフにして終了後、アプリをゴミ箱に移します。WebKit のデータとバックアップは残ります。
+`toggle` の代わりに `play`（再生）、`pause`（一時停止）、`next`（次の曲）、`previous`（前の曲）も指定できます。
+
+## プライバシー
+
+TuneBar は [YouTube Music](https://music.youtube.com/) を WebKit で表示するため、Google にリクエストが送られます。再読み込み後も Cookie とログイン状態は残ります。再生制御や広告の非表示、動画広告のスキップには[スクリプト](src/scripts)を使います。
+
+## アンインストール
+
+必要に応じてログアウトし、**Launch at Login** をオフにして TuneBar を終了します。アプリをゴミ箱に移すか、Homebrew 版なら `brew uninstall --cask yshrkume/tunebar/tunebar` を実行します。WebKit のデータとバックアップは Mac に残ります。
+
+## ソースからビルド
+
+Xcode Command Line Tools、Rust 1.92 以上（rustfmt と Clippy を含む）、[.node-version](.node-version) に記載の Node.js を用意します。起動中の TuneBar は先に終了してください。
+
+```sh
+git clone https://github.com/yshrkume/tunebar.git
+cd tunebar
+npm ci
+npm run check
+npm run tauri build -- --bundles app -- --locked
+./install.sh --dry-run
+./install.sh
+```
+
+インストーラは署名を検証し、既存のアプリがあれば `~/Library/Application Support/TuneBar/Backups` にバックアップします。
+
+## 開発に参加する
+
+[不具合の報告](https://github.com/yshrkume/tunebar/issues)には macOS のバージョンと再現手順を添えてください。[開発者ガイド](CONTRIBUTING.md) · [MIT ライセンス](LICENSE)
 
 便利だったら [GitHub でスター](https://github.com/yshrkume/tunebar) を付けていただけるとうれしいです。
