@@ -12,8 +12,8 @@ TuneBar is free, unofficial and [MIT licensed](LICENSE). It targets current macO
 
 **Before you download** — TuneBar is ad-hoc signed. Apple has not notarized it. Gatekeeper rejected this build in our assessment. If macOS blocks the app, keep your security settings on and [build from source](#build-from-source). A checksum checks file integrity only.
 
-1. Download [TuneBar 0.2.0 for Apple silicon (ZIP, 7 MB)](https://github.com/yshrkume/tunebar/releases/download/v0.2.0/TuneBar-0.2.0-arm64.zip) and its [SHA-256 checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.0/TuneBar-0.2.0-arm64.zip.sha256).
-2. Run `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.0-arm64.zip.sha256`. Stop if it fails.
+1. Download [TuneBar 0.2.1 for Apple silicon (ZIP, 7 MB)](https://github.com/yshrkume/tunebar/releases/download/v0.2.1/TuneBar-0.2.1-arm64.zip) and its [SHA-256 checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.1/TuneBar-0.2.1-arm64.zip.sha256).
+2. Run `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.1-arm64.zip.sha256`. Stop if it fails.
 3. Unzip the archive. Quit any running copy before moving TuneBar to Applications. Open it from Finder.
 
 <details>

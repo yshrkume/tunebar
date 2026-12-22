@@ -10,8 +10,8 @@
 
 現行 macOS 向けの無料の非公式アプリです。配布版は Apple Silicon 用です。アドホック署名のみで Apple の公証を受けておらず、手元の Gatekeeper の判定は拒否でした。ブロックされた場合は保護設定を維持し、[ソースからビルド](README.md#build-from-source)してください。
 
-1. [TuneBar 0.2.0（ZIP、7 MB）](https://github.com/yshrkume/tunebar/releases/download/v0.2.0/TuneBar-0.2.0-arm64.zip) と [SHA-256 ファイル](https://github.com/yshrkume/tunebar/releases/download/v0.2.0/TuneBar-0.2.0-arm64.zip.sha256) をダウンロードします。
-2. `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.0-arm64.zip.sha256` でファイルの一致を確認します。失敗した場合は中止してください。
+1. [TuneBar 0.2.1（ZIP、7 MB）](https://github.com/yshrkume/tunebar/releases/download/v0.2.1/TuneBar-0.2.1-arm64.zip) と [SHA-256 ファイル](https://github.com/yshrkume/tunebar/releases/download/v0.2.1/TuneBar-0.2.1-arm64.zip.sha256) をダウンロードします。
+2. `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.1-arm64.zip.sha256` でファイルの一致を確認します。失敗した場合は中止してください。
 3. ZIP を展開し、起動中の TuneBar を終了してからアプリケーションフォルダに移します。
 
 ## ログイン前に試す
