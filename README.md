@@ -4,7 +4,7 @@ Search for a playlist, start a song, then click back into your work. The player 
 
 [Install on Apple silicon](#install) · [Build from source](#build-from-source) · [Watch the 10-second demo](https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4) · [日本語](README.ja.md)
 
-<p><img src=".github/assets/search.png" width="200" alt="Search results for lofi piano with the Lofi Loft playlist"><img src=".github/assets/menu-player.png" width="200" alt="TuneBar open below the headphones icon in the macOS menu bar"></p>
+<p><img src=".github/assets/search.png" width="200" alt="Search results for lofi piano with the Lofi Loft playlist"><img src=".github/assets/menu-player.png" width="200" alt="TuneBar player paused on Still"></p>
 
 ## Install
 

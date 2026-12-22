@@ -4,7 +4,7 @@
 
 [10秒のデモ](.github/assets/demo.mp4) · [English](README.md)
 
-<img src=".github/assets/menu-player.png" width="200" alt="メニューバーから開いた再生画面">
+<img src=".github/assets/menu-player.png" width="200" alt="曲を一時停止した TuneBar の再生画面">
 
 ## インストール
 
