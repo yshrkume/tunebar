@@ -26,9 +26,13 @@ def github(path):
 now = dt.datetime.now(dt.timezone.utc)
 stars = github("")["stargazers_count"]
 views = github("/traffic/views")
-downloads = sum(a["download_count"] for r in github("/releases?per_page=100")
-                if r["tag_name"] in ("v0.2.0", "v0.2.1") for a in r["assets"]
-                if a["name"] == f"TuneBar-{r['tag_name'][1:]}-arm64.zip")
+downloads = sum(
+    asset["download_count"]
+    for release in github("/releases?per_page=100")
+    if release["tag_name"] in ("v0.2.0", "v0.2.1", "v0.2.2")
+    for asset in release["assets"]
+    if asset["name"].endswith(("-arm64.zip", "-arm64.dmg"))
+)
 snapshot = dict(utc=now.isoformat(), actions=actions, stars=stars, downloads=downloads,
                 views14d=views, referrers14d=github("/traffic/popular/referrers"))
 if base:
