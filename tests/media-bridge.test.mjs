@@ -323,3 +323,50 @@ test('an artist link is reported whole, even with a "•" in its name', async ()
   await settle();
   assert.deepEqual(p.sent('update_track_info'), [{ title: 'Song A', artist: 'Artist A • Artist B' }]);
 });
+
+test('pause after the video arrives cancels a skip still waiting for its button', async () => {
+  const p = bridgePage(PLAYER);
+  p.bridge.runCommand('next');
+  p.addVideo();
+  await settle();
+  p.bridge.runCommand('pause');
+  p.document.body.insertAdjacentHTML('afterbegin', PLAYER_BAR);
+  await settle();
+  assert.deepEqual(p.log, ['pause']);
+});
+
+test('pause during a skip stops delayed autoplay but permits a subsequent play', async () => {
+  const p = bridgePage();
+  const video = p.addVideo();
+  p.bridge.runCommand('next');
+  p.bridge.runCommand('pause');
+  video.play();
+  await settle();
+  assert.equal(video.paused, true);
+  video.play();
+  await settle();
+  assert.equal(video.paused, false);
+});
+
+test('a new play command overrides pause during a skip', async () => {
+  const p = bridgePage();
+  const video = p.addVideo();
+  p.bridge.runCommand('next');
+  p.bridge.runCommand('pause');
+  p.bridge.runCommand('play');
+  await settle();
+  assert.equal(video.paused, false);
+});
+
+test('a disabled skip does not pause the next independent playback', async () => {
+  for (const attribute of ['disabled', 'aria-disabled']) {
+    const p = bridgePage();
+    const video = p.addVideo();
+    p.document.querySelector('.next-button').setAttribute(attribute, 'true');
+    p.bridge.runCommand('next');
+    p.bridge.runCommand('pause');
+    video.play();
+    await settle();
+    assert.equal(video.paused, false, attribute);
+  }
+});

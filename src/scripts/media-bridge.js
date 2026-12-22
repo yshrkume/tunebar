@@ -37,14 +37,46 @@
     return command.trim().toLowerCase();
   }
 
+  // A skip starts the next video asynchronously. Pause the outgoing video immediately
+  // and honor the same pause once if YouTube starts the incoming video afterward.
+  let skipDeadline = 0;
+  let pauseOnStart = false;
+
+  function clearSkip() {
+    skipDeadline = 0;
+    pauseOnStart = false;
+  }
+
+  function skip(selectors) {
+    clearSkip();
+    const button = findButton(selectors);
+    if (!button || button.matches(':disabled, [disabled], [aria-disabled="true"]')) return;
+    // Bound the wait if the player never starts a new track.
+    skipDeadline = performance.now() + 5000;
+    button.click();
+  }
+
+  document.addEventListener("play", (event) => {
+    if (!skipDeadline || event.target !== getVideo() || event.target.paused) return;
+    if (pauseOnStart && performance.now() < skipDeadline) event.target.pause();
+    clearSkip();
+  }, true);
+  for (const type of ["click", "keydown"]) {
+    document.addEventListener(type, (event) => {
+      if (event.isTrusted) clearSkip();
+    }, true);
+  }
+
   // Public bridge API
   window.__MUSIC_BRIDGE__ = {
     play() {
+      clearSkip();
       const video = getVideo();
       if (video) video.play().catch(() => console.warn("TuneBar: playback requires interaction"));
     },
 
     pause() {
+      pauseOnStart = performance.now() < skipDeadline;
       const video = getVideo();
       if (video) video.pause();
     },
@@ -52,19 +84,16 @@
     togglePlay() {
       const video = getVideo();
       if (!video) return;
-      if (video.paused) {
-        video.play().catch(() => console.warn("TuneBar: playback requires interaction"));
-      } else {
-        video.pause();
-      }
+      if (video.paused) this.play();
+      else this.pause();
     },
 
     next() {
-      findButton(NEXT_BUTTONS)?.click();
+      skip(NEXT_BUTTONS);
     },
 
     previous() {
-      findButton(PREVIOUS_BUTTONS)?.click();
+      skip(PREVIOUS_BUTTONS);
     },
 
     getState() {
@@ -110,29 +139,27 @@
         scheduleCheck();
         return false;
       }
-      switch (normalized) {
-        case "toggle":
-          this.togglePlay();
-          return true;
-        case "play":
-          this.play();
-          return true;
-        case "pause":
-          this.pause();
-          return true;
-        case "next":
-          this.next();
-          return true;
-        case "previous":
-        case "prev":
-          this.previous();
-          return true;
-        default:
-          console.warn("TuneBar: Unknown remote command:", normalized);
-          return true;
+      if (pendingCommands.length) {
+        pendingCommands.push(normalized);
+        flushPendingRemoteCommand();
+        return !pendingCommands.length;
       }
+      executeCommand(normalized);
+      return true;
     },
   };
+
+  function executeCommand(command) {
+    const bridge = window.__MUSIC_BRIDGE__;
+    switch (command) {
+      case "toggle": return bridge.togglePlay();
+      case "play": return bridge.play();
+      case "pause": return bridge.pause();
+      case "next": return bridge.next();
+      case "previous":
+      case "prev": return bridge.previous();
+    }
+  }
 
   // A queued command runs once it can act: every command needs the video, and a track skip
   // also needs its button, which the player bar can render later.
@@ -147,7 +174,7 @@
   function flushPendingRemoteCommand() {
     while (pendingCommands.length && getVideo()) {
       if (canRun(pendingCommands[0])) {
-        window.__MUSIC_BRIDGE__.runCommand(pendingCommands.shift());
+        executeCommand(pendingCommands.shift());
       } else if (pendingCommands.length > 1) {
         pendingCommands.shift();
       } else {
