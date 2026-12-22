@@ -64,17 +64,19 @@ fn startup(args: &[String]) -> Startup {
     }
 }
 
+fn handle_launch(app: &tauri::AppHandle, args: &[String]) {
+    match startup(args) {
+        Startup::Remote(command) => tray::run_remote_command(app, command.as_bridge_command()),
+        Startup::Hidden => {}
+        Startup::ShowPlayer => tray::show_popover(app),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if let Some(command) = parse_remote_command(&args) {
-                tray::run_remote_command(app, command.as_bridge_command());
-                return;
-            }
-
-            // When a second instance is launched without remote command, show the popover.
-            tray::show_popover(app);
+            handle_launch(app, &args);
         }))
         .plugin(
             tauri_plugin_autostart::Builder::new()
@@ -123,13 +125,7 @@ pub fn run() {
             tray::create_tray(app.handle())?;
             media::setup_media_controls(app.handle());
 
-            match startup(&std::env::args().collect::<Vec<_>>()) {
-                Startup::Remote(command) => {
-                    tray::run_remote_command(app.handle(), command.as_bridge_command())
-                }
-                Startup::Hidden => {}
-                Startup::ShowPlayer => tray::show_popover(app.handle()),
-            }
+            handle_launch(app.handle(), &std::env::args().collect::<Vec<_>>());
 
             Ok(())
         })
