@@ -19,17 +19,37 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: macos
+      - name: Verify release files
+        run: |
+          package="TuneBar-${GITHUB_REF_NAME#v}-arm64"
+          sha256sum -c "$package.dmg.sha256" "$package.zip.sha256"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+      - name: Attest the DMG and ZIP
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ env.PACKAGE }}.dmg
+            ${{ env.PACKAGE }}.zip
+          create-storage-record: false
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          package="TuneBar-${GITHUB_REF_NAME#v}-arm64"
-          sha256sum -c "$package.dmg.sha256" "$package.zip.sha256"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
             --title "TuneBar $GITHUB_REF_NAME" --generate-notes \
-            --notes "TuneBar for Apple silicon is ad-hoc signed and has not been notarized by Apple. If macOS blocks it, keep Gatekeeper enabled and build from source." \
-            "$package.dmg" "$package.dmg.sha256" "$package.zip" "$package.zip.sha256"
+            --notes-file - \
+            "$PACKAGE.dmg" "$PACKAGE.dmg.sha256" "$PACKAGE.zip" "$PACKAGE.zip.sha256" <<EOF
+          TuneBar for Apple silicon is ad-hoc signed and has not been notarized by Apple. If macOS blocks it, keep Gatekeeper enabled and [build from source](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME#build-from-source).
+
+          Verify the build origin with [GitHub CLI](https://cli.github.com/) in your download folder.
+
+              gh attestation verify "$PACKAGE.dmg" --repo "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+
+          For the ZIP, replace \`.dmg\` with \`.zip\`. This verifies provenance only. It does not scan for malware.
+          EOF
