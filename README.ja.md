@@ -13,8 +13,8 @@
 
 現行 macOS 向けの無料の非公式アプリです。配布版は Apple Silicon 用です。アドホック署名のみで Apple の公証を受けておらず、手元の Gatekeeper の判定は拒否でした。ブロックされた場合は保護設定を維持し、[ソースからビルド](README.md#build-from-source)してください。
 
-1. [TuneBar 0.2.2（DMG、7 MB）](https://github.com/yshrkume/tunebar/releases/download/v0.2.2/TuneBar-0.2.2-arm64.dmg) と [SHA-256 ファイル](https://github.com/yshrkume/tunebar/releases/download/v0.2.2/TuneBar-0.2.2-arm64.dmg.sha256) をダウンロードします。
-2. `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.2-arm64.dmg.sha256` でファイルの一致を確認します。失敗した場合は中止してください。
+1. [TuneBar 0.2.3（DMG、7 MB）](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg) と [SHA-256 ファイル](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg.sha256) をダウンロードします。
+2. `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256` でファイルの一致を確認します。失敗した場合は中止してください。
 3. DMG を開き、左の **TuneBar** を右の **アプリケーション** フォルダへドラッグします。更新時は先に TuneBar を終了し、Finder で「置き換える」を選びます。
 4. ディスクを取り出し、アプリケーションから TuneBar を開きます。メニューバーにヘッドホンのアイコンが表示されます。Dock には表示されません。
 
