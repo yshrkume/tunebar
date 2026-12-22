@@ -51,7 +51,8 @@
   button.setAttribute("aria-label", "Back to Home");
   button.style.cssText = [
     "position: fixed",
-    "z-index: 2147483647",
+    // Above the player, below YouTube Music's queue menus and dialogs.
+    "z-index: 100",
     "align-items: center",
     "justify-content: center",
     "padding: 0",
