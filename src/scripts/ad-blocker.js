@@ -36,11 +36,9 @@
     const video = document.querySelector("video");
     if (!video) return;
 
-    // Check for ad indicators
-    const adPlaying =
-      document.querySelector(".ad-showing") ||
-      document.querySelector(".ytp-ad-player-overlay") ||
-      document.querySelector('[class*="ad-interrupting"]');
+    const adPlaying = document.querySelector(
+      '.ad-showing, .ytp-ad-player-overlay, [class*="ad-interrupting"]'
+    );
 
     if (adPlaying) {
       // Retry on every playback tick while the ad lasts: its duration and skip button can appear late.
