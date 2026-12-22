@@ -9,7 +9,7 @@ esac
 npm run tauri build -- --bundles app -- --locked
 app=src-tauri/target/release/bundle/macos/TuneBar.app
 codesign --verify --deep --strict "$app"
-lipo -verify_arch arm64 "$app/Contents/MacOS/tunebar"
+lipo "$app/Contents/MacOS/tunebar" -verify_arch arm64
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 mkdir -p dist
 archive="TuneBar-$version-arm64.zip"
