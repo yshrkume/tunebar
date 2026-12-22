@@ -2,9 +2,9 @@
 
 Search for a playlist, start a song, then click back into your work. The player hides and the music keeps playing. You can pause it from a Raycast script without reopening the player.
 
-[Install](#install) · [Watch the 10-second demo](https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4) · [日本語](README.ja.md)
+[Install on Apple silicon](#install) · [Build from source](#build-from-source) · [Watch the 10-second demo](https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4) · [日本語](README.ja.md)
 
-<p><img src=".github/assets/search.png" width="200" alt="Search results for lofi piano with the Lofi Loft playlist"><img src=".github/assets/lofi.png" width="200" alt="Still playing in the TuneBar popover"></p>
+<p><img src=".github/assets/search.png" width="200" alt="Search results for lofi piano with the Lofi Loft playlist"><img src=".github/assets/menu-player.png" width="200" alt="TuneBar open below the headphones icon in the macOS menu bar"></p>
 
 ## Install
 
@@ -12,9 +12,24 @@ TuneBar is free, unofficial and [MIT licensed](LICENSE). It targets current macO
 
 **Before you download** — TuneBar is ad-hoc signed. Apple has not notarized it. Gatekeeper rejected this build in our assessment. If macOS blocks the app, keep your security settings on and [build from source](#build-from-source). A checksum checks file integrity only.
 
-1. Get the ZIP and its `.sha256` file from [Releases](https://github.com/yshrkume/tunebar/releases). If there is no release yet, use the source instructions below.
+1. Download [TuneBar 0.2.0 for Apple silicon (ZIP, 7 MB)](https://github.com/yshrkume/tunebar/releases/download/v0.2.0/TuneBar-0.2.0-arm64.zip) and its [SHA-256 checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.0/TuneBar-0.2.0-arm64.zip.sha256).
 2. Run `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.0-arm64.zip.sha256`. Stop if it fails.
 3. Unzip the archive. Quit any running copy before moving TuneBar to Applications. Open it from Finder.
+
+<details>
+<summary>Homebrew (same unnotarized download)</summary>
+
+Review the [cask](Casks/tunebar.rb) before trusting it. Run these commands only if you trust the publisher and have no existing copy in Applications.
+
+```sh
+brew tap yshrkume/tunebar https://github.com/yshrkume/tunebar.git
+brew trust --cask yshrkume/tunebar/tunebar
+brew install --cask yshrkume/tunebar/tunebar
+```
+
+Quit TuneBar before running `brew uninstall --cask yshrkume/tunebar/tunebar`. We verified the download and checksum with `brew fetch`. Gatekeeper still applies.
+
+</details>
 
 ### Build from source
 
