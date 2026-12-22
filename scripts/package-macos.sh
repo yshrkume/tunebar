@@ -6,10 +6,16 @@ case "${1-}" in
   '') ;;
   *) echo "Usage: $0 [--dry-run]" >&2; exit 2 ;;
 esac
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build"
 npm run tauri build -- --bundles app -- --locked
 app=src-tauri/target/release/bundle/macos/TuneBar.app
 codesign --verify --deep --strict "$app"
-lipo "$app/Contents/MacOS/tunebar" -verify_arch arm64
+binary="$app/Contents/MacOS/tunebar"
+lipo "$binary" -verify_arch arm64
+if LC_ALL=C grep -aqF '/Users/' "$binary"; then
+  echo "Build contains a local user path" >&2
+  exit 1
+fi
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 mkdir -p dist
 archive="TuneBar-$version-arm64.zip"

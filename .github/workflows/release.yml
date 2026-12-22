@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: macos
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package="TuneBar-${GITHUB_REF_NAME#v}-arm64"
+          sha256sum -c "$package.dmg.sha256" "$package.zip.sha256"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "TuneBar $GITHUB_REF_NAME" --generate-notes \
+            --notes "TuneBar for Apple silicon is ad-hoc signed and has not been notarized by Apple. If macOS blocks it, keep Gatekeeper enabled and build from source." \
+            "$package.dmg" "$package.dmg.sha256" "$package.zip" "$package.zip.sha256"

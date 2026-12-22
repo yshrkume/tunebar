@@ -1,0 +1,45 @@
+name: Update Homebrew cask
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    if: '!github.event.release.prerelease'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+      - name: Verify latest ZIP and update cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          latest=$(gh release view --json tagName --jq .tagName)
+          if [ "$latest" != "$TAG" ]; then
+            exit 0
+          fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version=${TAG#v}
+          zip="TuneBar-$version-arm64.zip"
+          gh release download "$TAG" --pattern "$zip" --pattern "$zip.sha256"
+          checksum=$(sha256sum "$zip")
+          test "$checksum" = "$(cat "$zip.sha256")"
+
+          cask=Casks/tunebar.rb
+          sed -i.bak -e "s/^  version .*/  version \"$version\"/" \
+                 -e "s/^  sha256 .*/  sha256 \"${checksum%% *}\"/" "$cask"
+          grep -Fxq "  version \"$version\"" "$cask"
+          grep -Fxq "  sha256 \"${checksum%% *}\"" "$cask"
+          if git diff --quiet -- "$cask"; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore(homebrew): update TuneBar to $version" -- "$cask"
+          git push origin HEAD:main
