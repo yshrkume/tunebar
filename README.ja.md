@@ -1,10 +1,13 @@
-# TuneBar で YouTube Music を Mac のメニューバーから操作する
+<h1 align="center">TuneBar</h1>
 
-曲を探して再生したら、作業中のウインドウをクリック。プレーヤーが隠れても音楽は続きます。Raycast やターミナルからも操作できます。
+<p align="center">
+  <strong>Mac のメニューバーで YouTube Music を再生</strong><br>
+  曲を選んだら、クリックで作業に戻れます。Raycast やターミナルからも操作できます。
+</p>
 
-[10秒のデモ](.github/assets/demo.mp4) · [English](README.md)
+<p align="center"><a href="#インストール">インストール</a> · <a href="https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4">10秒のデモ</a> · <a href="README.md">English</a></p>
 
-<img src=".github/assets/menu-player.png" width="200" alt="曲を一時停止した TuneBar の再生画面">
+<p align="center"><img src=".github/assets/search.png" width="200" hspace="6" alt="lofi piano の検索結果"> <img src=".github/assets/lofi.png" width="200" hspace="6" alt="TuneBar での再生画面"></p>
 
 ## インストール
 

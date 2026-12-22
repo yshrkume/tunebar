@@ -1,10 +1,13 @@
-# TuneBar · YouTube Music in your Mac menu bar
+<h1 align="center">TuneBar</h1>
 
-Search for a playlist, start a song, then click back into your work. The player hides and the music keeps playing. You can pause it from a Raycast script without reopening the player.
+<p align="center">
+  <strong>YouTube Music in your Mac menu bar</strong><br>
+  Pick a playlist, click back to work and control playback from Raycast or Terminal.
+</p>
 
-[Install on Apple silicon](#install) · [Build from source](#build-from-source) · [Watch the 10-second demo](https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4) · [日本語](README.ja.md)
+<p align="center"><a href="#install">Install</a> · <a href="#build-from-source">Source build</a> · <a href="https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4">Demo</a> · <a href="README.ja.md">日本語</a></p>
 
-<p><img src=".github/assets/search.png" width="200" alt="Search results for lofi piano with the Lofi Loft playlist"><img src=".github/assets/menu-player.png" width="200" alt="TuneBar player paused on Still"></p>
+<p align="center"><img src=".github/assets/search.png" width="200" hspace="6" alt="Search results for lofi piano"> <img src=".github/assets/lofi.png" width="200" hspace="6" alt="Playing Still in TuneBar"></p>
 
 ## Install
 
