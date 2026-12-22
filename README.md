@@ -1,64 +1,63 @@
-<p align="center"><img src=".github/assets/icon.png" width="128" height="128" alt="TuneBar app icon"></p>
+# TuneBar · YouTube Music in your Mac menu bar
 
-<h1 align="center">TuneBar</h1>
+Search for a playlist, start a song, then click back into your work. The player hides and the music keeps playing. You can pause it from a Raycast script without reopening the player.
 
-<p align="center">
-  <a href="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml"><img src="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/platform-macOS-lightgrey?logo=apple" alt="Platform: macOS">
-  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white" alt="Tauri v2"></a>
-</p>
+[Install](#install) · [Watch the 10-second demo](https://github.com/yshrkume/tunebar/raw/refs/heads/main/.github/assets/demo.mp4) · [日本語](README.ja.md)
 
-macOS menu bar player for YouTube Music, built with [Tauri v2](https://v2.tauri.app/).
-It is validated on the current macOS only.
+<p><img src=".github/assets/search.png" width="200" alt="Search results for lofi piano with the Lofi Loft playlist"><img src=".github/assets/lofi.png" width="200" alt="Still playing in the TuneBar popover"></p>
 
-<p align="center"><img src=".github/assets/player.png" width="320" height="480" alt="TuneBar player window playing a song"></p>
+## Install
 
-## Usage
+TuneBar is free, unofficial and [MIT licensed](LICENSE). It targets current macOS. The prebuilt app is for Apple silicon.
 
-| Action | Behavior |
-|--------|----------|
-| Launch / reopen app | Open YouTube Music (also works before the first tray click) |
-| Left-click tray icon | Toggle YouTube Music popover |
-| Right-click tray icon | Context menu (Open / Reload / Launch at Login / PiP / Quit) |
-| Click outside popover | Auto-hide |
-| Media keys | Play/Pause/Next/Previous |
+**Before you download** — TuneBar is ad-hoc signed. Apple has not notarized it. Gatekeeper rejected this build in our assessment. If macOS blocks the app, keep your security settings on and [build from source](#build-from-source). A checksum checks file integrity only.
 
-Ads are hidden and video ads are skipped. If loading fails, use **Reload YouTube Music** in the
-tray menu; cookies and sign-in are kept.
+1. Get the ZIP and its `.sha256` file from [Releases](https://github.com/yshrkume/tunebar/releases). If there is no release yet, use the source instructions below.
+2. Run `cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.0-arm64.zip.sha256`. Stop if it fails.
+3. Unzip the archive. Quit any running copy before moving TuneBar to Applications. Open it from Finder.
 
-### Remote commands
+### Build from source
 
-Control playback from external tools such as Raycast:
-
-```bash
-/Applications/TuneBar.app/Contents/MacOS/tunebar --remote toggle   # or play, pause, next, previous
-```
-
-## Development
-
-Requires Node (version in `.node-version`), Rust and Xcode Command Line Tools.
-
-```bash
-npm ci
-npm run check        # JS tests, cargo fmt, clippy and cargo test
-npm run tauri dev    # quit the installed TuneBar first: both share one app identifier
-npm run tauri build
-./install.sh         # verifies the ad-hoc signed bundle, backs up and replaces /Applications/TuneBar.app
-```
-
-## System CA mitigation
-
-`scripts/harden-system-ca.py` removes emSign ECC Root CA - G3 and AAA Certificate Services from
-the CLI bundle `/etc/ssl/cert.pem`, per [Apple's advisory](https://support.apple.com/en-us/149555).
-It keeps a backup and does not change Keychain trust. A macOS update can restore the bundle, so
-rerun the dry run after each update until Apple ships the fix:
+Install Xcode Command Line Tools, Rust and the Node version in [.node-version](.node-version).
 
 ```sh
-python3 scripts/harden-system-ca.py --dry-run
-sudo /usr/bin/python3 scripts/harden-system-ca.py
+git clone https://github.com/yshrkume/tunebar.git
+cd tunebar
+npm ci
+npm run check
+npm run tauri build -- --bundles app -- --locked
+./install.sh --dry-run
+./install.sh
 ```
 
-## License
+The installer checks the signature and backs up an existing app under `~/Library/Application Support/TuneBar/Backups`. Quit TuneBar before installing.
 
-MIT
+## Try it without signing in
+
+Open TuneBar and search for **lofi piano**. Pick a public playlist and press Play. Click outside to hide the player. Click the menu bar icon or reopen TuneBar from Finder to bring it back. Availability depends on YouTube Music and your region.
+
+TuneBar loads [YouTube Music](https://music.youtube.com/) in a macOS web view. Google receives your requests. TuneBar injects [scripts](src/scripts) to control playback, hide ads and skip video ads. Reloading keeps cookies and sign-in data. Service changes can affect playback.
+
+Right-click the icon for **Reload YouTube Music**, **Launch at Login**, **Picture in Picture** and **Quit TuneBar**. You can also use the Mac media keys.
+
+### Control playback from Raycast or Terminal
+
+With TuneBar running, put this line in a Raycast Script Command or run it in Terminal.
+
+```sh
+/Applications/TuneBar.app/Contents/MacOS/tunebar --remote toggle
+```
+
+Replace `toggle` with `play`, `pause`, `next` or `previous`.
+
+## Uninstall
+
+Sign out first if needed. Turn off **Launch at Login**, quit TuneBar and move the app to Trash. This leaves local WebKit data and backups in place.
+
+## Contribute
+
+[Separate system CA maintenance notes](scripts/system-ca.md) are unrelated to installation.
+
+Use [the isolated verification guide](.agents/skills/verify-tunebar/SKILL.md) to test alongside an installed copy. A normal development build shares its identifier. Maintainers can run `./scripts/package-macos.sh` on Apple silicon to create a checked ZIP and checksum in `dist/`.
+
+If TuneBar fits your workflow, [star the project](https://github.com/yshrkume/tunebar) or [report a problem](https://github.com/yshrkume/tunebar/issues) with your macOS version and steps to reproduce it.
