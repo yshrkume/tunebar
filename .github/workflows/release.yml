@@ -11,8 +11,11 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  package:
+    uses: ./.github/workflows/package.yml
+
   draft:
-    needs: ci
+    needs: [ci, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
