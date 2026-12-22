@@ -1,6 +1,11 @@
 <h1 align="center">TuneBar</h1>
 
 <p align="center">
+  <a href="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml"><img src="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="テストと依存関係の監査"></a>
+  <a href="https://github.com/yshrkume/tunebar/actions/workflows/package.yml"><img src="https://github.com/yshrkume/tunebar/actions/workflows/package.yml/badge.svg?branch=main&amp;event=push" alt="配布パッケージの検証"></a>
+</p>
+
+<p align="center">
   <strong>Mac のメニューバーで YouTube Music を再生</strong><br>
   作業中も音楽を流したまま、Raycast やターミナルから操作できます。
 </p>
@@ -13,9 +18,17 @@
 
 TuneBar は macOS 向けの無料の非公式アプリです。配布版は Apple シリコン搭載の Mac 用です。
 
-> TuneBar は Apple の公証を受けていません。macOS が起動をブロックした場合は、保護設定を維持したまま[ソースからビルド](#ソースからビルド)してください。
-
 **[Mac 版 TuneBar 0.2.3 をダウンロード](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg)** · DMG · 7 MB
+
+1. DMG を開き、**TuneBar** を **アプリケーション** フォルダにドラッグします。更新時は先に TuneBar を終了し、Finder で「置き換える」を選びます。
+2. ディスクを取り出し、アプリケーションから TuneBar を開きます。メニューバーのヘッドホンが目印です。Dock には表示されません。
+
+<details>
+<summary>初回起動時に macOS がアプリをブロックしたら</summary>
+
+TuneBar は Apple の公証を受けていません。macOS が起動をブロックした場合は、保護設定を維持したまま[ソースからビルド](#ソースからビルド)してください。
+
+</details>
 
 <details>
 <summary>SHA-256 でダウンロードしたファイルを確認する</summary>
@@ -27,9 +40,6 @@ cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256
 ```
 
 </details>
-
-1. DMG を開き、**TuneBar** を **アプリケーション** フォルダにドラッグします。更新時は先に TuneBar を終了し、Finder で「置き換える」を選びます。
-2. ディスクを取り出し、アプリケーションから TuneBar を開きます。メニューバーのヘッドホンが目印です。Dock には表示されません。
 
 <details>
 <summary>Homebrew でインストールする</summary>

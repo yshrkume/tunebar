@@ -1,6 +1,11 @@
 <h1 align="center">TuneBar</h1>
 
 <p align="center">
+  <a href="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml"><img src="https://github.com/yshrkume/tunebar/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="Tests and dependency audits"></a>
+  <a href="https://github.com/yshrkume/tunebar/actions/workflows/package.yml"><img src="https://github.com/yshrkume/tunebar/actions/workflows/package.yml/badge.svg?branch=main&amp;event=push" alt="Package checks"></a>
+</p>
+
+<p align="center">
   <strong>YouTube Music in your Mac menu bar</strong><br>
   Pick a playlist, click back to work and control playback from Raycast or Terminal.
 </p>
@@ -13,9 +18,17 @@
 
 TuneBar is a free, unofficial app for macOS. The download requires Apple silicon.
 
-> Apple hasn’t notarized TuneBar. If macOS blocks it, keep Gatekeeper enabled and [build from source](#build-from-source).
-
 **[Download TuneBar 0.2.3 for Mac](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg)** · DMG · 7 MB
+
+1. Open the DMG and drag **TuneBar** to **Applications**. If updating, quit TuneBar first and choose **Replace** when prompted.
+2. Eject the disk and open TuneBar from Applications. Look for the headphones in the menu bar. TuneBar has no Dock icon.
+
+<details>
+<summary>If macOS blocks TuneBar on first launch</summary>
+
+Apple hasn’t notarized TuneBar. If macOS blocks it, keep Gatekeeper enabled and [build from source](#build-from-source).
+
+</details>
 
 <details>
 <summary>Verify the download with SHA-256</summary>
@@ -27,9 +40,6 @@ cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256
 ```
 
 </details>
-
-1. Open the DMG and drag **TuneBar** to **Applications**. If updating, quit TuneBar first and choose **Replace** when prompted.
-2. Eject the disk and open TuneBar from Applications. Look for the headphones in the menu bar. TuneBar has no Dock icon.
 
 <details>
 <summary>Install with Homebrew</summary>
