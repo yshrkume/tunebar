@@ -49,3 +49,23 @@ jobs:
       - name: cargo audit
         working-directory: src-tauri
         run: cargo audit
+
+  package:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: release
+      - name: Build and verify the DMG and ZIP
+        run: |
+          python3 -m venv "$RUNNER_TEMP/packaging"
+          "$RUNNER_TEMP/packaging/bin/pip" install uv==0.13.4
+          PATH="$RUNNER_TEMP/packaging/bin:$PATH" ./scripts/package-macos.sh
