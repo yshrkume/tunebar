@@ -18,18 +18,18 @@
 
 TuneBar は macOS 向けの無料の非公式アプリです。配布版は Apple シリコン搭載の Mac 用です。
 
-**[Mac 版 TuneBar 0.2.4 をダウンロード](https://github.com/yshrkume/tunebar/releases/download/v0.2.4/TuneBar-0.2.4-arm64.dmg)** · DMG · Developer ID 署名済み・Apple 公証済み
+**[TuneBar をダウンロード](https://github.com/yshrkume/tunebar/releases/download/v0.2.5/TuneBar-0.2.5-arm64.dmg)** · DMG
 
 1. DMG を開き、**TuneBar** を **アプリケーション** フォルダにドラッグします。更新時は先に TuneBar を終了し、Finder で「置き換える」を選びます。
-2. ディスクを取り出し、アプリケーションから TuneBar を開きます。ヘッドホンのアイコンはメニューバーに表示されます。
+2. ディスクを取り出し、アプリケーションから TuneBar を開きます。メニューバーのヘッドホンが目印です。Dock には表示されません。
 
 <details>
 <summary>SHA-256 で DMG を検証する</summary>
 
-[チェックサム](https://github.com/yshrkume/tunebar/releases/download/v0.2.4/TuneBar-0.2.4-arm64.dmg.sha256) を DMG と一緒に「ダウンロード」に保存します。ターミナルで次のコマンドを実行し、`OK` と表示された場合のみ先に進んでください。
+[チェックサム](https://github.com/yshrkume/tunebar/releases/download/v0.2.5/TuneBar-0.2.5-arm64.dmg.sha256) を DMG と一緒に「ダウンロード」に保存します。ターミナルで次のコマンドを実行し、`OK` と表示された場合のみ先に進んでください。
 
 ```sh
-cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.4-arm64.dmg.sha256
+cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.5-arm64.dmg.sha256
 ```
 
 </details>

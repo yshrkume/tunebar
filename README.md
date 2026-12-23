@@ -18,7 +18,7 @@
 
 TuneBar is a free, unofficial app for macOS. The download requires Apple silicon.
 
-**[Download TuneBar 0.2.4 for Mac](https://github.com/yshrkume/tunebar/releases/download/v0.2.4/TuneBar-0.2.4-arm64.dmg)** · DMG · Signed with Developer ID and notarized by Apple
+**[Download TuneBar](https://github.com/yshrkume/tunebar/releases/download/v0.2.5/TuneBar-0.2.5-arm64.dmg)** · DMG
 
 1. Open the DMG and drag **TuneBar** to **Applications**. If updating, quit TuneBar first and choose **Replace** when prompted.
 2. Eject the disk and open TuneBar from Applications. Look for the headphones in the menu bar. TuneBar has no Dock icon.
@@ -26,10 +26,10 @@ TuneBar is a free, unofficial app for macOS. The download requires Apple silicon
 <details>
 <summary>Verify the download with SHA-256</summary>
 
-Save the [checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.4/TuneBar-0.2.4-arm64.dmg.sha256) alongside the DMG in Downloads. Run this in Terminal and continue only if it prints `OK`.
+Save the [checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.5/TuneBar-0.2.5-arm64.dmg.sha256) alongside the DMG in Downloads. Run this in Terminal and continue only if it prints `OK`.
 
 ```sh
-cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.4-arm64.dmg.sha256
+cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.5-arm64.dmg.sha256
 ```
 
 </details>
