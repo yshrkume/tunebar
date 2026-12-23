@@ -1,6 +1,6 @@
 cask "tunebar" do
-  version "0.2.4"
-  sha256 "14918c08fdcb1b57df0d2c1329c714f48afc1f1397866476f7b10fe39efcec9b"
+  version "0.2.5"
+  sha256 "b0e0a25ad8b43f768e0473dd099e65c365335a580867c3cd904a5ec444081b11"
 
   url "https://github.com/yshrkume/tunebar/releases/download/v#{version}/TuneBar-#{version}-arm64.zip"
   name "TuneBar"
