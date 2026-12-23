@@ -55,8 +55,8 @@ if [ -n "$profile" ]; then
   ditto -c -k --keepParent "$app" "$tmp/submission.zip"
   notarize "$tmp/submission.zip" "$app"
 fi
-ditto -c -k --keepParent "$app" "$tmp/$archive"
-ditto -x -k "$tmp/$archive" "$tmp/unpacked"
+ditto -c -k --norsrc --keepParent "$app" "$tmp/$archive"
+unzip -q "$tmp/$archive" -d "$tmp/unpacked"
 codesign --verify --deep --strict "$tmp/unpacked/TuneBar.app"
 uvx --from dmgbuild==1.6.7 dmgbuild -s scripts/dmg-settings.py -D "app=$app" TuneBar "$tmp/$image"
 if [ -n "$profile" ]; then

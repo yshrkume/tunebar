@@ -10,7 +10,7 @@ permissions:
 jobs:
   update:
     if: '!github.event.release.prerelease'
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -28,8 +28,17 @@ jobs:
           version=${TAG#v}
           zip="TuneBar-$version-arm64.zip"
           gh release download "$TAG" --pattern "$zip" --pattern "$zip.sha256"
-          checksum=$(sha256sum "$zip")
+          checksum=$(shasum -a 256 "$zip")
           test "$checksum" = "$(cat "$zip.sha256")"
+
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          unzip -q "$zip" -d "$tmp"
+          app="$tmp/TuneBar.app"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute "$app"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
 
           cask=Casks/tunebar.rb
           sed -i.bak -e "s/^  version .*/  version \"$version\"/" \
