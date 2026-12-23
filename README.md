@@ -18,25 +18,18 @@
 
 TuneBar is a free, unofficial app for macOS. The download requires Apple silicon.
 
-**[Download TuneBar 0.2.3 for Mac](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg)** · DMG · 7 MB
+**[Download TuneBar 0.2.4 for Mac](https://github.com/yshrkume/tunebar/releases/download/v0.2.4/TuneBar-0.2.4-arm64.dmg)** · DMG · Signed with Developer ID and notarized by Apple
 
 1. Open the DMG and drag **TuneBar** to **Applications**. If updating, quit TuneBar first and choose **Replace** when prompted.
 2. Eject the disk and open TuneBar from Applications. Look for the headphones in the menu bar. TuneBar has no Dock icon.
 
 <details>
-<summary>If macOS blocks TuneBar on first launch</summary>
-
-Apple hasn’t notarized TuneBar. If macOS blocks it, keep Gatekeeper enabled and [build from source](#build-from-source).
-
-</details>
-
-<details>
 <summary>Verify the download with SHA-256</summary>
 
-Save the [checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.3/TuneBar-0.2.3-arm64.dmg.sha256) alongside the DMG in Downloads. Run this in Terminal and continue only if it prints `OK`.
+Save the [checksum](https://github.com/yshrkume/tunebar/releases/download/v0.2.4/TuneBar-0.2.4-arm64.dmg.sha256) alongside the DMG in Downloads. Run this in Terminal and continue only if it prints `OK`.
 
 ```sh
-cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256
+cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.4-arm64.dmg.sha256
 ```
 
 </details>
@@ -44,7 +37,7 @@ cd ~/Downloads && shasum -a 256 -c TuneBar-0.2.3-arm64.dmg.sha256
 <details>
 <summary>Install with Homebrew</summary>
 
-Homebrew installs the same unnotarized app. Review the [cask](Casks/tunebar.rb) before trusting it. Start with no copy of TuneBar in Applications.
+Review the [cask](Casks/tunebar.rb) before trusting it. Start with no copy of TuneBar in Applications.
 
 ```sh
 brew tap yshrkume/tunebar https://github.com/yshrkume/tunebar.git
