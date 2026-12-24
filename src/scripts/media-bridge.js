@@ -47,17 +47,33 @@
     pauseOnStart = false;
   }
 
+  let pausedWhileHidden = null;
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    const video = pausedWhileHidden;
+    pausedWhileHidden = null;
+    if (video && video === getVideo() && !video.paused) video.pause();
+  });
+
+  document.addEventListener("emptied", (event) => {
+    if (event.target === pausedWhileHidden) pausedWhileHidden = null;
+  }, true);
+
   function skip(selectors) {
     clearSkip();
     const button = findButton(selectors);
     if (!button || button.matches(':disabled, [disabled], [aria-disabled="true"]')) return;
+    pausedWhileHidden = null;
     // Bound the wait if the player never starts a new track.
     skipDeadline = performance.now() + 5000;
     button.click();
   }
 
   document.addEventListener("play", (event) => {
-    if (!skipDeadline || event.target !== getVideo() || event.target.paused) return;
+    if (event.target !== getVideo() || event.target.paused) return;
+    pausedWhileHidden = null;
+    if (!skipDeadline) return;
     if (pauseOnStart && performance.now() < skipDeadline) event.target.pause();
     clearSkip();
   }, true);
@@ -70,6 +86,7 @@
   // Public bridge API
   window.__MUSIC_BRIDGE__ = {
     play() {
+      pausedWhileHidden = null;
       clearSkip();
       const video = getVideo();
       if (video) video.play().catch(() => console.warn("TuneBar: playback requires interaction"));
@@ -78,6 +95,7 @@
     pause() {
       pauseOnStart = performance.now() < skipDeadline;
       const video = getVideo();
+      pausedWhileHidden = document.hidden ? video : null;
       if (video) video.pause();
     },
 
