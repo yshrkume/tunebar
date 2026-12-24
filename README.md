@@ -56,7 +56,7 @@ Search for **lofi piano** and play a public playlist. You can try this without s
 
 ### Raycast
 
-1. [Download the Raycast commands](raycast/TuneBar-Raycast.zip?raw=true) and unzip them. Move the **TuneBar** folder somewhere permanent.
+1. [Download the Raycast commands](https://raw.githubusercontent.com/yshrkume/tunebar/814312886e9cd55cc0e21840ed93347ca323a9fd/raycast/TuneBar-Raycast.zip) and unzip them. Move the **TuneBar** folder somewhere permanent.
 2. In Raycast Settings, open **Extensions** → **Scripts** → **Add Script Directory** and select that folder.
 3. Start a track in TuneBar. Search for **TuneBar** in Raycast and choose **Play/Pause**, **Play**, **Pause**, **Next Track** or **Previous Track**. You can assign a hotkey to each command.
 

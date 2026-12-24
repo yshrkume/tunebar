@@ -56,7 +56,7 @@ brew install --cask yshrkume/tunebar/tunebar
 
 ### Raycast
 
-1. [Raycast 用コマンド](raycast/TuneBar-Raycast.zip?raw=true)をダウンロードして展開し、**TuneBar** フォルダを保管したい場所に移動します。
+1. [Raycast 用コマンド](https://raw.githubusercontent.com/yshrkume/tunebar/814312886e9cd55cc0e21840ed93347ca323a9fd/raycast/TuneBar-Raycast.zip)をダウンロードして展開し、**TuneBar** フォルダを保管したい場所に移動します。
 2. Raycast の設定で **Extensions** → **Scripts** → **Add Script Directory** を選び、展開したフォルダを指定します。
 3. TuneBar で曲を再生し、Raycast で **TuneBar** を検索します。**Play/Pause**、**Play**、**Pause**、**Next Track**、**Previous Track** にそれぞれショートカットを割り当てられます。
 
