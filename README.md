@@ -54,9 +54,17 @@ Search for **lofi piano** and play a public playlist. You can try this without s
 - Click outside the player to hide it. Click the headphones or reopen TuneBar from Finder to bring it back.
 - Use the Mac media keys to control playback. Right-click the headphones to reload YouTube Music, enable **Launch at Login**, use **Picture in Picture** or quit.
 
-### Control TuneBar from Raycast or Terminal
+### Raycast
 
-To pause or resume TuneBar without opening the player, run this in Terminal or add it to a Raycast Script Command while TuneBar is running.
+1. [Download the Raycast commands](https://raw.githubusercontent.com/yshrkume/tunebar/814312886e9cd55cc0e21840ed93347ca323a9fd/raycast/TuneBar-Raycast.zip) and unzip them. Move the **TuneBar** folder somewhere permanent.
+2. In Raycast Settings, open **Extensions** → **Scripts** → **Add Script Directory** and select that folder.
+3. Start a track in TuneBar. Search for **TuneBar** in Raycast and choose **Play/Pause**, **Play**, **Pause**, **Next Track** or **Previous Track**. You can assign a hotkey to each command.
+
+These commands expect TuneBar in `/Applications`. They send playback requests without opening the player. [View the script template](scripts/package-raycast.py).
+
+### Terminal
+
+Run this while TuneBar is open to toggle playback.
 
 ```sh
 /Applications/TuneBar.app/Contents/MacOS/tunebar --remote toggle

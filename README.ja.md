@@ -54,9 +54,17 @@ brew install --cask yshrkume/tunebar/tunebar
 - プレイヤーの外をクリックすると画面が隠れます。メニューバーのヘッドホンをクリックするか、Finder から開くと再表示できます。
 - Mac のメディアキーで再生を操作できます。ヘッドホンを右クリックすると、再読み込み、ログイン時の自動起動、ピクチャ・イン・ピクチャ、終了を選べます。
 
-### Raycast やターミナルから操作する
+### Raycast
 
-TuneBar の起動中に次のコマンドを実行すると、プレイヤーを開かずに再生と一時停止を切り替えられます。Raycast の Script Command でも使えます。
+1. [Raycast 用コマンド](https://raw.githubusercontent.com/yshrkume/tunebar/814312886e9cd55cc0e21840ed93347ca323a9fd/raycast/TuneBar-Raycast.zip)をダウンロードして展開し、**TuneBar** フォルダを保管したい場所に移動します。
+2. Raycast の設定で **Extensions** → **Scripts** → **Add Script Directory** を選び、展開したフォルダを指定します。
+3. TuneBar で曲を再生し、Raycast で **TuneBar** を検索します。**Play/Pause**、**Play**、**Pause**、**Next Track**、**Previous Track** にそれぞれショートカットを割り当てられます。
+
+`/Applications` にインストール済みの TuneBar を、プレーヤーを開かずに操作できます。[スクリプトの内容を確認する](scripts/package-raycast.py)。
+
+### ターミナル
+
+TuneBar の起動中に次のコマンドで再生と一時停止を切り替えます。
 
 ```sh
 /Applications/TuneBar.app/Contents/MacOS/tunebar --remote toggle

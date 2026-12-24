@@ -370,3 +370,34 @@ test('a disabled skip does not pause the next independent playback', async () =>
     assert.equal(video.paused, false, attribute);
   }
 });
+
+test('revealing a hidden player preserves a remote pause when WebKit resumes before visibilitychange', async () => {
+  const p = bridgePage();
+  const video = p.addVideo();
+  Object.defineProperty(p.document, 'hidden', { configurable: true, value: true });
+  p.bridge.runCommand('play');
+  await settle();
+  p.bridge.runCommand('pause');
+  await settle();
+  video.play();
+  Object.defineProperty(p.document, 'hidden', { value: false });
+  p.document.dispatchEvent(new p.window.Event('visibilitychange'));
+  await settle();
+  assert.equal(video.paused, true);
+  p.bridge.runCommand('toggle');
+  assert.equal(video.paused, false);
+});
+
+test('a newer remote play or skip supersedes a hidden pause', () => {
+  for (const command of ['play', 'toggle', 'next']) {
+    const p = bridgePage();
+    const video = p.addVideo();
+    Object.defineProperty(p.document, 'hidden', { configurable: true, value: true });
+    p.bridge.runCommand('pause');
+    p.bridge.runCommand(command);
+    if (command === 'next') video.play();
+    Object.defineProperty(p.document, 'hidden', { value: false });
+    p.document.dispatchEvent(new p.window.Event('visibilitychange'));
+    assert.equal(video.paused, false, command);
+  }
+});
